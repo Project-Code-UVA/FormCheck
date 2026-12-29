@@ -10,7 +10,7 @@ run pose estimation, calculate joint angles, or evaluate squat form.
 
 ## Getting started
 
-Requirements: Node.js 22 or newer and npm.
+Requirements: Node.js 22.22.2 or newer and npm.
 
 ```sh
 npm ci
