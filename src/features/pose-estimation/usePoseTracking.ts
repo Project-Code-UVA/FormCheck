@@ -15,8 +15,11 @@ export function usePoseTracking(
   useEffect(() => {
     const video = videoRef.current;
     if (!stream || !video) return;
-    return startPoseTracking(video, loadPoseEstimator, (state) =>
-      setLatest({ stream, state }),
+    return startPoseTracking(
+      video,
+      stream.getVideoTracks()[0],
+      loadPoseEstimator,
+      (state) => setLatest({ stream, state }),
     );
   }, [stream, videoRef]);
 

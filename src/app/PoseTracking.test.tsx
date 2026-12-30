@@ -550,6 +550,139 @@ describe("squat analysis", () => {
     expect(reading("Side analyzed")).toBe("Your left");
   });
 
+  describe("when the video is interrupted", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+    });
+
+    afterEach(() => {
+      cleanup();
+      vi.useRealTimers();
+    });
+
+    const advance = (ms: number) =>
+      act(() => vi.advanceTimersByTimeAsync(ms));
+
+    const video = () => document.querySelector("video")!;
+
+    function setMuted(muted: boolean) {
+      camera.track.muted = muted;
+      act(() => {
+        camera.track.dispatchEvent(new Event(muted ? "mute" : "unmute"));
+      });
+    }
+
+    const fire = (type: string) =>
+      act(() => {
+        video().dispatchEvent(new Event(type));
+      });
+
+    function expectCleared() {
+      expect(status()).toMatch(/waiting for video/i);
+      expect(status()).not.toMatch(/pose/i);
+      expect(readout()).toEqual(nothing);
+      expect(feedback()).toEqual([]);
+      expect(canvas.lines).toHaveLength(0);
+      expect(canvas.dots).toHaveLength(0);
+    }
+
+    function expectTracking() {
+      expect(status()).toMatch(/\. pose detected/i);
+      expect(reading("Position")).toBe("Lowered");
+      expect(canvas.lines.length).toBeGreaterThan(0);
+    }
+
+    it.each<[string, () => unknown, () => unknown]>([
+      ["the camera is muted", () => setMuted(true), () => setMuted(false)],
+      ["the video is waiting", () => fire("waiting"), () => {}],
+      ["the video stalls", () => fire("stalled"), () => {}],
+      ["the video pauses", () => fire("pause"), () => {}],
+      ["frames stop arriving", () => advance(2000), () => {}],
+      [
+        "frames lose their size",
+        async () => {
+          frames.width.mockReturnValue(0);
+          await nextFrame();
+        },
+        () => frames.width.mockReturnValue(640),
+      ],
+    ])(
+      "clears everything when %s, and recovers with fresh frames",
+      async (_case, interrupt, restore) => {
+        await track();
+        await see({ left: bentPose });
+        expectTracking();
+
+        await interrupt();
+        expectCleared();
+
+        await restore();
+        await see({ left: bentPose });
+        expectTracking();
+      },
+    );
+
+    it("ignores frames from a muted camera", async () => {
+      await track();
+      await see({ left: bentPose });
+
+      setMuted(true);
+      await see({ left: bentPose });
+
+      expectCleared();
+      expect(sdk.detectForVideo).toHaveBeenCalledTimes(1);
+    });
+
+    it("reports a camera that never delivers a frame, then recovers", async () => {
+      await track();
+
+      await advance(2000);
+      expectCleared();
+
+      await see({ left: bentPose });
+      expectTracking();
+    });
+
+    it("tolerates ordinary gaps between frames", async () => {
+      await track();
+
+      for (let frame = 0; frame < 5; frame += 1) {
+        await see({ left: bentPose });
+        await advance(1500);
+        expectTracking();
+      }
+    });
+
+    it("starts classification and side choice afresh afterwards", async () => {
+      await track();
+      await see({ right: poseWithAngles(95, 20) });
+
+      await advance(2000);
+      await see({
+        left: poseWithAngles(102, 25),
+        right: poseWithAngles(102, 25),
+      });
+
+      expect(reading("Side analyzed")).toBe("Your left");
+      expect(reading("Position")).toBe("Partially lowered");
+    });
+
+    it("clears everything when the camera ends", async () => {
+      await track();
+      await see({ left: bentPose });
+
+      act(() => {
+        camera.track.dispatchEvent(new Event("ended"));
+      });
+
+      expect(status()).toMatch(/camera stopped unexpectedly/i);
+      expect(readout()).toEqual(nothing);
+      expect(overlay()).toBeNull();
+      expect(sdk.close).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+
   it.each([
     ["analysis stops", () => click("Stop analysis")],
     [

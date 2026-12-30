@@ -1,7 +1,10 @@
 import { vi } from "vitest";
 
 export function createFakeStream() {
-  const track = Object.assign(new EventTarget(), { stop: vi.fn() });
+  const track = Object.assign(new EventTarget(), {
+    stop: vi.fn(),
+    muted: false,
+  });
   const stream = {
     getTracks: () => [track],
     getVideoTracks: () => [track],

@@ -76,9 +76,18 @@ src/features/feedback/            accessible result presentation
   `requestVideoFrameCallback`, never overlaps calls, pauses while the document
   is hidden, and disposes of the estimator on stop or failure. Without that
   browser API it reports `unsupported` and loads nothing.
+- **Interrupted video:** the tracker reports `interrupted` when the camera track
+  is muted, the video element reports `waiting`, `stalled`, or `pause`, its size
+  becomes zero, or no usable frame arrives for 2 seconds (including never
+  getting a first one). This is separate from a frame with no pose. Results,
+  drawing, classification history, and side preference are cleared, and tracking
+  resumes by itself with the next usable frame. The timeout does not run while
+  the document is hidden.
+- An inference that was running when tracking was interrupted or the document
+  was hidden is discarded when it finishes, whether it succeeded or failed.
 - `usePoseTracking` ties tracking to the active camera stream and exposes
-  loading, running (with the latest `PoseDetectionResult`), and error states.
-  Results from an earlier stream are never returned.
+  loading, running (with the latest `PoseDetectionResult`), interrupted, and
+  error states. Results from an earlier stream are never returned.
 - Inference is synchronous on the main thread. Measure before adding a Web
   Worker.
 - The model is committed under `model/` and the WebAssembly files come from the

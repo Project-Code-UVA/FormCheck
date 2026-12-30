@@ -59,6 +59,8 @@ function describeTracking(tracking: PoseTrackingState) {
       return tracking.result.status === "detected"
         ? "Pose detected."
         : "No pose detected.";
+    case "interrupted":
+      return "Waiting for video from your camera. If it does not return, stop and start analysis.";
     case "error":
       return trackingFailureMessages[tracking.reason];
   }
