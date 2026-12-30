@@ -92,7 +92,7 @@ agreed, without conflating frame findings and repetition summaries.
 
 - `package-lock.json` is generated and committed using npm, and CI installs via
   `npm ci`.
-- GitHub Actions runs typecheck, tests, and build on branch pushes and PRs to
-  `main`.
+- GitHub Actions runs lint, typecheck, tests, and build on branch pushes and
+  PRs to `main`.
 - Workflow permissions remain read-only and do not change repository protection
   or required-check settings.

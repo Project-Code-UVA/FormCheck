@@ -82,8 +82,8 @@ do not add speculative repetition types before their rules and UX are defined.
 
 ## Quality checks
 
-`npm run typecheck`, `npm test`, and `npm run build` run locally and in
-`.github/workflows/ci.yml`. CI uses read-only `contents` permission and runs on
-pushes and pull requests targeting `main`; it does not alter branch protection
-or required status-check settings. A committed npm lockfile is required for
-`npm ci`.
+`npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` run
+locally and in `.github/workflows/ci.yml`. CI uses read-only `contents`
+permission and runs on pushes and pull requests targeting `main`; it does not
+alter branch protection or required status-check settings. A committed npm
+lockfile is required for `npm ci`.

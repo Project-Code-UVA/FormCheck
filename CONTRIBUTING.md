@@ -1,5 +1,19 @@
 # Contributing
 
+## Checks
+
+Run these before opening a pull request. CI runs the same checks.
+
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+
+Lint warnings fail the check. Fix the cause where possible; if a rule must be
+disabled, disable only that rule on that line and explain why.
+
 ## Commit messages
 
 Use the Conventional Commits style so each commit's purpose is clear:

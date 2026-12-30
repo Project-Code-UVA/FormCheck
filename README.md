@@ -20,11 +20,15 @@ npm run dev
 The development server prints a local URL. Available checks and scripts:
 
 ```sh
+npm run lint
 npm run typecheck
 npm test
 npm run build
 npm run preview
 ```
+
+`npm run lint` checks the code with ESLint (configured in `eslint.config.js`)
+and fails on warnings as well as errors.
 
 ## Project structure
 
