@@ -36,7 +36,7 @@ describe("homepage", () => {
     expect(
       screen.getByRole("link", { name: "Squat form" }).getAttribute("href"),
     ).toBe("/analysis/squat");
-    expect(screen.getByText(/not connected yet/i)).toBeTruthy();
+    expect(screen.getByText(/not available yet/i)).toBeTruthy();
   });
 });
 

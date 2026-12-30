@@ -5,24 +5,48 @@ product direction is a squat MVP, with pose estimation and video processing
 intended to run in the browser.
 
 This repository currently contains the TypeScript/React application, a homepage,
-a squat analysis page with camera setup guidance and a live camera preview, and
-provider-neutral pose and analysis contracts. It does **not** run pose
-estimation, calculate joint angles, or evaluate squat form.
+a squat analysis page with camera setup guidance, a live camera preview, and
+in-browser pose tracking status, and provider-neutral pose and analysis
+contracts. It does **not** draw a skeleton, calculate joint angles, or evaluate
+squat form.
 
 ## Pages
 
 - `/` — homepage and exercise selection
-- `/analysis/squat` — side-view squat analysis page (camera preview only for
-  now)
+- `/analysis/squat` — side-view squat analysis page (camera preview and pose
+  tracking status for now)
 
 Unknown paths redirect to `/`.
 
 ## Camera and privacy
 
 The camera is requested only when you choose **Start analysis**, using the
-browser's default camera and no microphone. Video stays on your device: it is
-not recorded, uploaded, or stored. Stopping or leaving the page releases the
-camera. Browsers allow camera access only over HTTPS or on `localhost`.
+browser's default camera and no microphone. Video and pose data are processed on
+your device: they are not recorded, uploaded, or stored. Stopping or leaving the
+page releases the camera. Browsers allow camera access only over HTTPS or on
+`localhost`.
+
+Pose tracking uses Google's MediaPipe Tasks Vision, which **sends usage metrics
+to Google** and offers no setting to turn this off. Start analysis stays
+unavailable until you tick an unchecked consent box, and nothing from MediaPipe
+is loaded before then. Consent is not stored, so it is asked for on every visit,
+and it cannot be changed while a session is running. With version 1.5.0, we
+observed small requests (under 250 bytes each) to
+`https://odml.pa.googleapis.com/v1/log` when tracking runs and stops, and about
+every 60 seconds. Their contents were the SDK version, task type and running
+mode, frame counts, and timing figures, with no image or landmark data. As with
+any request, Google also receives the IP address, browser user agent, and the
+site's address.
+
+MediaPipe's privacy notice makes app developers responsible for obtaining
+informed consent for these metrics as required by applicable law. The consent
+box is not by itself a guarantee of compliance: review it before releasing to
+users, and re-check network behavior whenever the SDK is upgraded. See the
+[MediaPipe privacy notice](https://goo.gle/mediapipe-privacy) and
+[Google Privacy Policy](https://policies.google.com/privacy).
+
+Pose tracking needs `requestVideoFrameCallback` (for example, Firefox 132 or
+later). Other browsers show a message and do not load MediaPipe.
 
 ## Getting started
 
@@ -67,6 +91,18 @@ client-side routing, so the host must serve `index.html` for paths that do not
 match a file. Otherwise, opening or refreshing `/analysis/squat` returns a 404.
 The Vite development and preview servers already do this. The app also assumes
 it is served from the domain root.
+
+The build includes about 20 MB of pose-tracking assets (WebAssembly and model),
+downloaded when tracking first starts. Serve `.wasm` files as
+`application/wasm`. A content security policy, if added, must allow WebAssembly
+and the MediaPipe metrics endpoint above.
+
+## Third-party components
+
+MediaPipe Tasks Vision (pinned in `package.json`) and the Pose Landmarker Lite
+model are both Apache 2.0 and served by the app itself. The production build
+copies their license and notice files to `dist/licenses/`. See the
+[model details](src/features/pose-estimation/model/README.md).
 
 ## Dependency lockfile setup
 

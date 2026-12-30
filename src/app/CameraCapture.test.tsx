@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { StrictMode } from "react";
 import { MemoryRouter } from "react-router";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createDeferredStream,
   createFakeStream,
@@ -9,6 +9,11 @@ import {
   removeMediaDevices,
 } from "../test/fakeCamera";
 import { App } from "./App";
+
+// Pose tracking is covered separately; here the model never finishes loading.
+vi.mock("@mediapipe/tasks-vision", () => ({
+  PoseLandmarker: { createFromOptions: () => new Promise(() => {}) },
+}));
 
 let getUserMedia: ReturnType<typeof installMediaDevices>;
 
@@ -19,13 +24,16 @@ beforeEach(() => {
 afterEach(removeMediaDevices);
 
 function renderSquatPage() {
-  return render(
+  const view = render(
     <StrictMode>
       <MemoryRouter initialEntries={["/analysis/squat"]}>
         <App />
       </MemoryRouter>
     </StrictMode>,
   );
+  // Camera capture is only available after the metrics consent.
+  fireEvent.click(screen.getByRole("checkbox"));
+  return view;
 }
 
 const button = (name: string) => screen.getByRole("button", { name });

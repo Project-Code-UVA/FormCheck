@@ -252,7 +252,8 @@ main:focus {
 
 .camera-placeholder {
   display: grid;
-  aspect-ratio: 16 / 9;
+  /* Short enough that the consent and controls below fit on laptop screens. */
+  height: clamp(200px, 32vh, 353px);
   place-items: center;
   padding: 24px;
   border: 1px dashed #b7cec2;
@@ -330,6 +331,42 @@ button:focus-visible {
 
 .session-controls .camera-error {
   color: #8a3f24;
+}
+
+.consent {
+  margin-top: 14px;
+  color: #60716a;
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+
+.consent p {
+  margin-bottom: 8px;
+}
+
+.consent a {
+  color: #285c4d;
+}
+
+.consent label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #18332f;
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+
+.consent input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #1b5146;
+}
+
+.consent input:focus-visible {
+  outline: 2px solid #337260;
+  outline-offset: 3px;
 }
 
 .analysis-sidebar {

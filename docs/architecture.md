@@ -4,11 +4,11 @@
 
 The repository is a React/TypeScript UI with a homepage (`/`) and a squat
 analysis page (`/analysis/squat`) that shows camera setup guidance, a live
-camera preview, and a results placeholder. There is no pose-estimation
-implementation, joint-angle calculations, squat rules, backend, authentication,
-or server-side persistence/inference. The interfaces in `src/contracts/` define
-integration seams only; they do not perform analysis. Processing is intended to
-remain in the browser.
+camera preview, pose tracking status, and a results placeholder. There are no
+joint-angle calculations, squat rules, skeleton rendering, backend,
+authentication, or server-side persistence/inference. `ExerciseAnalyzer` in
+`src/contracts/` has no implementation yet. Processing is intended to remain in
+the browser.
 
 ## Intended boundaries
 
@@ -60,6 +60,27 @@ src/features/feedback/            accessible result presentation
 - The preview is not mirrored and is never cropped or stretched. It can be
   letterboxed, so overlays must align to the video content, not the element box.
 
+## Pose estimation
+
+- `mediaPipePoseEstimator.ts` implements `PoseEstimator` and is the only module
+  that imports the MediaPipe SDK. It runs the Lite model on the CPU in video mode
+  for a single person. It is imported on demand, so the SDK loads only after the
+  user starts analysis. Estimators are single-use. The SDK forbids concurrent
+  model creation, so loads take turns; a cancelled estimator that has not begun
+  loading never does.
+- `poseTracker.ts` (framework-free, contract only) creates an estimator, runs it
+  on new video frames at about 15 per second using
+  `requestVideoFrameCallback`, never overlaps calls, pauses while the document
+  is hidden, and disposes of the estimator on stop or failure. Without that
+  browser API it reports `unsupported` and loads nothing.
+- `usePoseTracking` ties tracking to the active camera stream and exposes
+  loading, running (with the latest `PoseDetectionResult`), and error states.
+  Results from an earlier stream are never returned.
+- Inference is synchronous on the main thread. Measure before adding a Web
+  Worker.
+- The model is committed under `model/` and the WebAssembly files come from the
+  pinned npm package; both are served by the app.
+
 ## Pose and geometry conventions
 
 - Landmark names use the shared lowercase `snake_case` `PoseLandmarkName`
@@ -71,8 +92,13 @@ src/features/feedback/            accessible result presentation
   farther from the camera. It is estimated, not metric. Adapters must convert
   provider conventions to this shared convention.
 - `confidence`, when supplied, is landmark-presence confidence in `[0, 1]`, not
-  a calibrated probability. Omit it if the provider cannot provide a meaningful
-  value.
+  a calibrated probability. `visibility`, when supplied, is the separate
+  likelihood that the landmark is not occluded. Omit either if the provider does
+  not report it.
+- `worldLandmarks`, when supplied, are estimated 3D positions in metres from the
+  midpoint of the hips: `xMeters` right in the image, `yMeters` down, `zMeters`
+  farther from the camera. Their type is separate from image landmarks on
+  purpose. They are model estimates, not measurements.
 - `timestampMs` is monotonic elapsed time in milliseconds from the media
   stream's start, not wall-clock time. The estimator preserves the input
   `ImageFrame` timestamp in its result.
@@ -93,6 +119,9 @@ do not add speculative repetition types before their rules and UX are defined.
 ## Data and privacy principles
 
 - Keep video processing, ML inference, and exercise analysis client-side.
+- The MediaPipe SDK's own usage metrics are the only accepted third-party
+  traffic. They are disclosed, and the user must consent before MediaPipe loads
+  (see the README). Do not add analytics.
 - Do not request camera permission until the user starts capture.
 - Prefer passing pose frames and feedback through the application over retaining
   raw video.

@@ -28,8 +28,8 @@ export function HomePage() {
             </Link>
           </h2>
           <p className="card-copy">
-            Set up and preview your camera for side-view squat analysis. Pose
-            analysis is not connected yet.
+            Preview your camera and check pose tracking for side-view squat
+            analysis. Form feedback is not available yet.
           </p>
           <span className="card-cue" aria-hidden="true">
             View camera setup →
@@ -41,7 +41,8 @@ export function HomePage() {
       <p className="privacy-note">
         <span aria-hidden="true">◆</span>
         Privacy is a foundation: your camera starts only when you ask, and video
-        stays on your device. It is not recorded or uploaded.
+        stays on your device. It is not recorded or uploaded. Pose tracking
+        sends Google usage metrics, not your video, and only after you agree.
       </p>
     </>
   );

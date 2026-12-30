@@ -5,6 +5,9 @@ do not authorize work outside the current foundation scope.
 
 ## Add a browser-based pose estimator
 
+**Status:** Implemented in `src/features/pose-estimation/` with MediaPipe Pose
+Landmarker Lite.
+
 **Goal:** Implement the `PoseEstimator` contract with a browser ML provider and
 map provider output to the shared `src/contracts/pose.ts` types.
 
@@ -45,8 +48,9 @@ pose frames in `src/features/exercise-analysis/squat/`.
 ## Build user-controlled video capture
 
 **Status:** Capture, camera states, and track release are implemented in
-`src/features/video-capture/`. Releasing pose-provider resources and handling
-`no-pose-detected` wait for the pose estimator.
+`src/features/video-capture/`, and pose resources are released with them.
+Keeping feedback free of stale `no-pose-detected` results waits for feedback
+presentation.
 
 **Goal:** Add browser video capture under
 `src/features/video-capture/` and connect it through app orchestration.

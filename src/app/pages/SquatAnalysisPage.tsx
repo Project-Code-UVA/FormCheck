@@ -1,5 +1,7 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router";
+import type { PoseTrackingState } from "../../features/pose-estimation/poseTracker";
+import { usePoseTracking } from "../../features/pose-estimation/usePoseTracking";
 import { CameraPreview } from "../../features/video-capture/CameraPreview";
 import type {
   CameraFailureReason,
@@ -21,25 +23,100 @@ const failureMessages: Record<CameraFailureReason, string> = {
   unknown: "Something went wrong while starting the camera. Try again.",
 };
 
-function describeCamera(state: CameraState) {
+function describeCamera(state: CameraState, agreed: boolean) {
   switch (state.status) {
     case "idle":
-      return "Camera is off. It starts only when you choose Start analysis.";
+      return agreed
+        ? "Camera is off. It starts only when you choose Start analysis."
+        : "Camera is off. Agree to the metrics notice to enable Start analysis.";
     case "requesting":
       return "Starting the camera. Allow access if your browser asks.";
     case "active":
-      return "Camera is on. Video stays on your device and is not recorded. Pose analysis is not available yet.";
+      return "Camera is on.";
     case "error":
       return failureMessages[state.reason];
   }
+}
+
+const trackingFailureMessages = {
+  unsupported:
+    "This browser does not support pose tracking. Use a current version of Chrome, Edge, Safari, or Firefox.",
+  "load-failed":
+    "Pose tracking could not be loaded. Stop and start analysis to try again.",
+  "inference-failed":
+    "Pose tracking failed. Stop and start analysis to try again.",
+};
+
+function describeTracking(tracking: PoseTrackingState) {
+  switch (tracking.status) {
+    case "loading":
+      return "Loading the pose model…";
+    case "running":
+      if (!tracking.result) return "Looking for a pose…";
+      return tracking.result.status === "detected"
+        ? "Pose detected."
+        : "No pose detected. Step into the camera view.";
+    case "error":
+      return trackingFailureMessages[tracking.reason];
+  }
+}
+
+interface ConsentNoticeProps {
+  agreed: boolean;
+  /** Consent cannot be changed while a session is running. */
+  locked: boolean;
+  onChange: (agreed: boolean) => void;
+}
+
+function ConsentNotice({ agreed, locked, onChange }: ConsentNoticeProps) {
+  return (
+    <div className="consent">
+      <p id="privacy-disclosure">
+        Your video and pose data are processed on this device and are not
+        recorded or uploaded. Pose tracking uses Google&rsquo;s MediaPipe, which
+        sends Google metrics about its performance and use: the SDK version,
+        task type and settings, frame counts, and timing. As with any web
+        request, Google also receives your IP address, browser details, and this
+        site&rsquo;s address. See the{" "}
+        <a
+          href="https://policies.google.com/privacy"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Google Privacy Policy
+        </a>
+        .
+      </p>
+      <label>
+        <input
+          type="checkbox"
+          checked={agreed}
+          disabled={locked}
+          onChange={(event) => onChange(event.target.checked)}
+        />
+        I agree to MediaPipe sending these metrics to Google.
+      </label>
+    </div>
+  );
 }
 
 export function SquatAnalysisPage() {
   usePageTitle("Squat analysis · FormCheck");
   const { state, start, stop } = useCamera();
   const videoRef = useRef<HTMLVideoElement>(null);
+  const tracking = usePoseTracking(
+    videoRef,
+    state.status === "active" ? state.stream : null,
+  );
+  // Deliberately not stored: each visit starts without consent.
+  const [agreed, setAgreed] = useState(false);
   const isRunning =
     state.status === "requesting" || state.status === "active";
+  const canStart = agreed && !isRunning;
+  const hasError = state.status === "error" || tracking?.status === "error";
+  const consentNotice = (
+    <ConsentNotice agreed={agreed} locked={isRunning} onChange={setAgreed} />
+  );
 
   return (
     <>
@@ -67,13 +144,19 @@ export function SquatAnalysisPage() {
               </p>
             </div>
           )}
+          {/* Above Start so it is read first; below once running, so that Stop
+              stays on screen. */}
+          {!isRunning && consentNotice}
           <div className="session-controls">
             {/* aria-disabled, unlike disabled, keeps keyboard focus in place. */}
             <button
               type="button"
               className="primary-button"
-              aria-disabled={isRunning}
-              onClick={() => void start()}
+              aria-disabled={!canStart}
+              aria-describedby="privacy-disclosure"
+              onClick={() => {
+                if (canStart) void start();
+              }}
             >
               {state.status === "error" ? "Try again" : "Start analysis"}
             </button>
@@ -88,13 +171,12 @@ export function SquatAnalysisPage() {
             >
               Stop analysis
             </button>
-            <p
-              role="status"
-              className={state.status === "error" ? "camera-error" : undefined}
-            >
-              {describeCamera(state)}
+            <p role="status" className={hasError ? "camera-error" : undefined}>
+              {describeCamera(state, agreed)}
+              {tracking && ` ${describeTracking(tracking)}`}
             </p>
           </div>
+          {isRunning && consentNotice}
         </section>
 
         <div className="analysis-sidebar">
@@ -106,6 +188,7 @@ export function SquatAnalysisPage() {
                 Keep your entire body, head to feet, visible through the whole
                 squat.
               </li>
+              <li>Stay within about 4 metres (13 feet) of the camera.</li>
               <li>Keep the camera still and level.</li>
               <li>
                 Use even, adequate lighting and avoid a bright window behind
