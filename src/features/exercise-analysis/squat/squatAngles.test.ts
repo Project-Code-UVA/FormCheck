@@ -91,6 +91,15 @@ describe("measureSquatAngles", () => {
     expect(summarize(measure(landmarks, "left"))).toEqual([null, null, null]);
   });
 
+  it("measures the thigh from the hip and knee alone", () => {
+    const landmarks = without(without(left, "shoulder"), "ankle");
+
+    const angles = measure(landmarks);
+
+    expect(summarize(angles)).toEqual(["left", null, null]);
+    expect(angles.thigh).toEqual({ status: "available", degrees: 0 });
+  });
+
   it("reports nothing for invalid image dimensions", () => {
     const size = { width: 0, height: 0 };
 
@@ -165,5 +174,70 @@ describe("side selection", () => {
     ];
 
     expect(measure(landmarks, "right").side).toBe("right");
+  });
+
+  describe("when both sides measure the same number of values", () => {
+    // Without an ankle there is no knee angle; without a shoulder, no hip angle.
+    const sides = { left, right };
+    const angles = { left: [90, 135], right: [180, 180] };
+
+    it.each([
+      ["left", "right"],
+      ["right", "left"],
+    ] as const)(
+      "prefers the knee angle over keeping the %s side",
+      (previous, other) => {
+        const landmarks = [
+          ...without(sides[previous], "ankle"),
+          ...without(sides[other], "shoulder"),
+        ];
+
+        expect(summarize(measure(landmarks, previous))).toEqual([
+          other,
+          angles[other][0],
+          null,
+        ]);
+      },
+    );
+
+    it("prefers the knee angle over better scores", () => {
+      const landmarks = [
+        ...without(sideLandmarks("left", bentPose, landscape), "ankle"),
+        ...without(
+          sideLandmarks("right", standingPose, landscape, {
+            visibility: 0.55,
+          }),
+          "shoulder",
+        ),
+      ];
+
+      expect(measure(landmarks).side).toBe("right");
+    });
+
+    it("keeps the previous side when both have a knee angle", () => {
+      const landmarks = [
+        ...without(left, "shoulder"),
+        ...without(right, "shoulder"),
+      ];
+
+      expect(summarize(measure(landmarks, "right"))).toEqual([
+        "right",
+        180,
+        null,
+      ]);
+    });
+
+    it("keeps the previous side when neither has a knee angle", () => {
+      const landmarks = [
+        ...without(left, "ankle"),
+        ...without(right, "ankle"),
+      ];
+
+      expect(summarize(measure(landmarks, "right"))).toEqual([
+        "right",
+        null,
+        180,
+      ]);
+    });
   });
 });

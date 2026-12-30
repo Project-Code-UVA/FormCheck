@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { angleAtDegrees, toPixelPoint, type Point2D } from "./angle";
+import {
+  angleAtDegrees,
+  elevationDegrees,
+  toPixelPoint,
+  type Point2D,
+} from "./angle";
 
 const vertex = { x: 0, y: 0 };
 const east = { x: 1, y: 0 };
@@ -49,6 +54,25 @@ describe("angleAtDegrees", () => {
     ["a coordinate is infinite", east, vertex, { x: 0, y: Infinity }],
   ])("is undefined when %s", (_case, first, joint, last) => {
     expect(angleAtDegrees(first, joint, last)).toBeNull();
+  });
+});
+
+describe("elevationDegrees", () => {
+  it.each([
+    ["level, facing right", { x: 1, y: 0 }, 0],
+    ["level, facing left", { x: -1, y: 0 }, 0],
+    ["straight up", { x: 0, y: -1 }, 90],
+    ["straight down", { x: 0, y: 1 }, -90],
+    ["up and to the right", { x: 1, y: -1 }, 45],
+    ["up and to the left", { x: -1, y: -1 }, 45],
+    ["down and to the left", { x: -1, y: 1 }, -45],
+  ])("measures a segment that is %s", (_case, to, expected) => {
+    expect(elevationDegrees(vertex, to)).toBeCloseTo(expected, 10);
+  });
+
+  it("is undefined for a segment with no length or an invalid point", () => {
+    expect(elevationDegrees(east, east)).toBeNull();
+    expect(elevationDegrees(vertex, { x: Number.NaN, y: 0 })).toBeNull();
   });
 });
 

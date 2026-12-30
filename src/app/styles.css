@@ -430,34 +430,48 @@ button:focus-visible {
   margin-top: 8px;
 }
 
-.angle-readout {
+/* Room for three lines, so the numbers below do not jump around. */
+.squat-feedback {
+  min-height: 4.6em;
+  color: #18332f;
+  font-size: 1.05rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.squat-feedback p {
+  margin: 0 0 6px;
+}
+
+.squat-readout {
   margin: 0 0 12px;
 }
 
-.angle-readout div {
+.squat-readout div {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  padding: 6px 0;
+  padding: 5px 0;
   border-bottom: 1px solid #edf2ee;
 }
 
-/* Large enough to read from a few steps away, with digits that do not jump. */
-.angle-readout dd {
+.squat-readout dd {
   margin: 0;
   color: #18332f;
-  font-size: 2rem;
+  font-size: 1rem;
   font-weight: 650;
+  text-align: right;
+}
+
+/* Large enough to read from a few steps away, with digits that do not jump. */
+.squat-readout dd.readout-angle {
+  font-size: 2rem;
   font-variant-numeric: tabular-nums;
   line-height: 1.3;
 }
 
-.angle-readout div:last-child dd {
-  font-size: 1.1rem;
-}
-
-.angle-readout dd.angle-unavailable {
+.squat-readout dd.readout-empty {
   color: #60716a;
   font-size: 0.95rem;
   font-weight: 400;

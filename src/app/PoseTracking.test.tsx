@@ -17,7 +17,7 @@ import {
 import { installFakeCanvas } from "../test/fakeCanvas";
 import * as sdk from "../test/fakeMediaPipe";
 import { installVideoFrames } from "../test/fakeVideoFrames";
-import { bentPose, standingPose } from "../test/squatPoses";
+import { bentPose, poseWithAngles, standingPose } from "../test/squatPoses";
 import { App } from "./App";
 
 vi.mock("@mediapipe/tasks-vision", () => import("../test/fakeMediaPipe"));
@@ -333,14 +333,18 @@ describe("skeleton overlay", () => {
   });
 });
 
-describe("joint angle readout", () => {
+describe("squat analysis", () => {
   // The provider's index for each part's left landmark; right is one higher.
   const indexes = { shoulder: 11, hip: 23, knee: 25, ankle: 27 };
 
   type Pose = typeof bentPose;
+  type Part = keyof Pose;
 
-  /** A provider result where only the given sides are visible. */
-  function providerPose(sides: { left?: Pose; right?: Pose }) {
+  /** A provider result where only the given sides and parts are visible. */
+  function providerPose(
+    sides: { left?: Pose; right?: Pose },
+    hidden: Part[] = [],
+  ) {
     const body = Array.from({ length: 33 }, () => ({
       x: 0.5,
       y: 0.5,
@@ -350,7 +354,8 @@ describe("joint angle readout", () => {
     for (const side of ["left", "right"] as const) {
       const pose = sides[side];
       if (!pose) continue;
-      for (const part of Object.keys(indexes) as (keyof Pose)[]) {
+      for (const part of Object.keys(indexes) as Part[]) {
+        if (hidden.includes(part)) continue;
         const [x, y] = pose[part];
         body[indexes[part] + (side === "right" ? 1 : 0)] = {
           x: x / 640,
@@ -366,35 +371,95 @@ describe("joint angle readout", () => {
   const reading = (label: string) =>
     screen.getByText(label).nextElementSibling!.textContent;
 
-  const readout = () => [
-    reading("Knee angle"),
-    reading("Hip angle"),
-    reading("Side analyzed"),
-  ];
+  const readout = () =>
+    [
+      "Knee angle",
+      "Hip angle",
+      "Side analyzed",
+      "Position",
+      "Relative depth",
+    ].map(reading);
 
-  const nothing = ["Unavailable", "Unavailable", "Unavailable"];
+  const nothing = Array<string>(5).fill("Unavailable");
 
-  async function see(sides: { left?: Pose; right?: Pose }) {
-    sdk.detectForVideo.mockReturnValue(providerPose(sides));
+  const liveRegion = () => document.querySelector(".squat-feedback")!;
+
+  const feedback = () =>
+    [...liveRegion().children].map((child) => child.textContent);
+
+  async function see(
+    sides: { left?: Pose; right?: Pose },
+    hidden: Part[] = [],
+  ) {
+    sdk.detectForVideo.mockReturnValue(providerPose(sides, hidden));
     await nextFrame();
   }
 
-  it("shows the latest angles in whole degrees", async () => {
+  async function track() {
+    renderAndConsent();
+    await startTracking();
+  }
+
+  it("shows matching angles, position, depth, and descriptions", async () => {
     renderAndConsent();
     expect(readout()).toEqual(nothing);
+    expect(feedback()).toEqual([]);
     await startTracking();
 
     await see({ left: bentPose });
-    expect(readout()).toEqual(["90°", "135°", "Your left"]);
+    expect(readout()).toEqual([
+      "90°",
+      "135°",
+      "Your left",
+      "Lowered",
+      "Hip about level",
+    ]);
+    expect(feedback()).toEqual([
+      "Lowered squat position detected.",
+      "Hip is approximately level with knee.",
+    ]);
 
     fireEvent.click(skeletonToggle());
     await see({ left: standingPose });
-    expect(readout()).toEqual(["180°", "180°", "Your left"]);
+    expect(readout()).toEqual([
+      "180°",
+      "180°",
+      "Your left",
+      "Standing",
+      "When lowered",
+    ]);
+    expect(feedback()).toEqual(["Standing position detected."]);
   });
 
-  it("does not announce the changing numbers", () => {
-    renderSquatPage();
+  it("works for a subject facing the other way", async () => {
+    await track();
 
+    await see({ right: poseWithAngles(130, 45, "left") });
+    expect(reading("Position")).toBe("Partially lowered");
+
+    await see({ right: poseWithAngles(75, -20, "left") });
+    expect(reading("Relative depth")).toBe("Hip below knee");
+  });
+
+  it("announces descriptions only, and only when they change", async () => {
+    await track();
+    await see({ left: poseWithAngles(130, 45) });
+
+    const changes: MutationRecord[] = [];
+    const observer = new MutationObserver((records) =>
+      changes.push(...records),
+    );
+    observer.observe(liveRegion(), {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    await see({ left: poseWithAngles(134, 47) });
+    observer.disconnect();
+
+    expect(reading("Knee angle")).toBe("134°");
+    expect(changes).toHaveLength(0);
+    expect(liveRegion().getAttribute("aria-live")).toBe("polite");
     expect(
       screen
         .getByText("Knee angle")
@@ -402,30 +467,86 @@ describe("joint angle readout", () => {
     ).toBeNull();
   });
 
+  it("distinguishes no pose from unreliable landmarks", async () => {
+    await track();
+
+    await see({});
+    expect(feedback()).toEqual([
+      "Tracking is unreliable. Adjust your position or lighting.",
+    ]);
+    expect(readout()).toEqual(nothing);
+
+    sdk.detectForVideo.mockReturnValue(sdk.emptyResult);
+    await nextFrame();
+    expect(feedback()).toEqual(["Move into the camera frame."]);
+    expect(readout()).toEqual(nothing);
+  });
+
+  it("keeps what can still be measured", async () => {
+    await track();
+
+    await see({ left: bentPose }, ["ankle"]);
+
+    expect(readout()).toEqual([
+      "Unavailable",
+      "135°",
+      "Your left",
+      "Unavailable",
+      "Hip about level",
+    ]);
+    expect(feedback()[0]).toMatch(/keep your hip, knee, and ankle/i);
+  });
+
+  it("holds a position through jitter until the pose is lost", async () => {
+    await track();
+    await see({ left: poseWithAngles(95, 20) });
+
+    await see({ left: poseWithAngles(102, 25) });
+    expect(reading("Position")).toBe("Lowered");
+
+    sdk.detectForVideo.mockReturnValue(sdk.emptyResult);
+    await nextFrame();
+    await see({ left: poseWithAngles(102, 25) });
+    expect(reading("Position")).toBe("Partially lowered");
+  });
+
   it("keeps one side across frames until it cannot be measured", async () => {
-    renderAndConsent();
-    await startTracking();
+    await track();
 
     await see({ right: bentPose });
     expect(reading("Side analyzed")).toBe("Your right");
 
     await see({ left: standingPose, right: bentPose });
-    expect(readout()).toEqual(["90°", "135°", "Your right"]);
+    expect(reading("Side analyzed")).toBe("Your right");
+    expect(reading("Position")).toBe("Lowered");
 
     await see({ left: standingPose });
-    expect(readout()).toEqual(["180°", "180°", "Your left"]);
+    expect(reading("Side analyzed")).toBe("Your left");
+    expect(reading("Position")).toBe("Standing");
+  });
+
+  it("restarts classification after unreliable tracking, on the same side", async () => {
+    await track();
+    await see({ right: poseWithAngles(95, 20) });
+
+    await see({});
+    await see({
+      left: poseWithAngles(102, 25),
+      right: poseWithAngles(102, 25),
+    });
+
+    expect(reading("Side analyzed")).toBe("Your right");
+    expect(reading("Position")).toBe("Partially lowered");
   });
 
   it("forgets the side when the pose is lost", async () => {
-    renderAndConsent();
-    await startTracking();
+    await track();
     await see({ right: bentPose });
 
     sdk.detectForVideo.mockReturnValue(sdk.emptyResult);
     await nextFrame();
-    expect(readout()).toEqual(nothing);
-
     await see({ left: standingPose, right: bentPose });
+
     expect(reading("Side analyzed")).toBe("Your left");
   });
 
@@ -440,13 +561,13 @@ describe("joint angle readout", () => {
         await nextFrame();
       },
     ],
-  ])("clears the angles when %s", async (_case, end) => {
-    renderAndConsent();
-    await startTracking();
+  ])("clears all results when %s", async (_case, end) => {
+    await track();
     await see({ left: bentPose });
 
     await end();
 
     expect(readout()).toEqual(nothing);
+    expect(feedback()).toEqual([]);
   });
 });

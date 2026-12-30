@@ -28,8 +28,9 @@ map provider output to the shared `src/contracts/pose.ts` types.
 
 ## Define squat analysis rules
 
-**Status:** Knee and hip angle measurement is implemented. Classification and
-feedback are not.
+**Status:** Implemented: knee, hip, and thigh measurement, position and
+relative-depth descriptions, tests, and documented limitations. Thresholds are
+provisional and still need validation with people and cameras.
 
 **Goal:** Implement the first exercise-specific analysis module over normalized
 pose frames in `src/features/exercise-analysis/squat/`.
@@ -50,10 +51,8 @@ pose frames in `src/features/exercise-analysis/squat/`.
 
 ## Build user-controlled video capture
 
-**Status:** Capture, camera states, and track release are implemented in
-`src/features/video-capture/`, and pose resources are released with them.
-Keeping feedback free of stale `no-pose-detected` results waits for feedback
-presentation.
+**Status:** Implemented in `src/features/video-capture/`, with camera and pose
+resources released together and feedback cleared when the pose is lost.
 
 **Goal:** Add browser video capture under
 `src/features/video-capture/` and connect it through app orchestration.
@@ -67,6 +66,10 @@ presentation.
 - The flow handles `no-pose-detected` without presenting stale feedback.
 
 ## Present actionable form feedback
+
+**Status:** Descriptive feedback is presented from
+`src/features/feedback/`. Actionable or corrective form feedback is not
+implemented and needs validated rules first.
 
 **Goal:** Render analysis results accessibly under
 `src/features/feedback/`, without embedding exercise rules in components.

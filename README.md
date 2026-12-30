@@ -6,24 +6,33 @@ intended to run in the browser.
 
 This repository currently contains the TypeScript/React application, a homepage,
 a squat analysis page with camera setup guidance, a live camera preview,
-in-browser pose tracking with a skeleton overlay and estimated knee and hip
-angles, and provider-neutral pose and analysis contracts. It does **not** judge
-squat form.
+in-browser pose tracking with a skeleton overlay, and live side-view squat
+descriptions: estimated knee and hip angles, position, and approximate depth.
+It does **not** judge squat form, count repetitions, or give coaching.
 
 ## Pages
 
 - `/` — homepage and exercise selection
-- `/analysis/squat` — side-view squat analysis page (camera preview, pose
-  tracking, skeleton overlay, and joint angles for now)
+- `/analysis/squat` — live side-view squat analysis
 
 Unknown paths redirect to `/`.
 
-## Joint angles
+## What the squat analysis reports
 
-The knee and hip angles are estimates of what the camera sees, in 2D, with 180°
-meaning straight. They are only meaningful from a true side view and are not
-clinical measurements. See [Joint angles](docs/architecture.md#joint-angles) for
-how they are calculated.
+| Value | Meaning |
+| --- | --- |
+| Knee and hip angle | Estimated 2D angles; 180° is straight |
+| Side analyzed | The side of your body the values come from |
+| Position | Standing, partially lowered, or lowered, from the knee angle |
+| Relative depth | Hip above, about level with, or below the knee, once lowered |
+
+These are approximate descriptions of one instant as the camera sees it. They
+are not a judgment of squat correctness, competition depth, or safety, and they
+are not clinical measurements. They are only meaningful from a true side view,
+and **the app cannot tell whether you are side-on**: from other angles it still
+shows numbers, which will be wrong. See
+[Squat analysis](docs/architecture.md#squat-analysis) for thresholds and
+methods.
 
 ## Camera and privacy
 

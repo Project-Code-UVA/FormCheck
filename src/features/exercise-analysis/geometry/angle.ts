@@ -26,6 +26,18 @@ export function toPixelPoint(
 }
 
 /**
+ * How far the segment from `from` to `to` rises above horizontal, from -90 to
+ * 90 degrees, whichever way it faces. Image coordinates, so y points down.
+ */
+export function elevationDegrees(from: Point2D, to: Point2D): number | null {
+  const run = Math.abs(to.x - from.x);
+  const rise = from.y - to.y;
+  const length = Math.hypot(run, rise);
+  if (!Number.isFinite(length) || length < MIN_SEGMENT_LENGTH) return null;
+  return (Math.atan2(rise, run) * 180) / Math.PI;
+}
+
+/**
  * The included angle at `vertex` between the segments to `first` and `last`,
  * from 0 to 180 degrees. Null if a segment has no length or a coordinate is not
  * finite. Points must share one unit on both axes.

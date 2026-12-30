@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Link } from "react-router";
-import { AngleReadout } from "../../features/feedback/AngleReadout";
+import { SquatReadout } from "../../features/feedback/SquatReadout";
 import type { PoseTrackingState } from "../../features/pose-estimation/poseTracker";
 import { PoseOverlay } from "../../features/pose-overlay/PoseOverlay";
 import { usePoseTracking } from "../../features/pose-estimation/usePoseTracking";
@@ -11,7 +11,7 @@ import type {
 } from "../../features/video-capture/cameraController";
 import { useCamera } from "../../features/video-capture/useCamera";
 import { usePageTitle } from "../usePageTitle";
-import { useSquatAngles } from "../useSquatAngles";
+import { useSquatAnalysis } from "../useSquatAnalysis";
 
 const failureMessages: Record<CameraFailureReason, string> = {
   unsupported:
@@ -58,7 +58,7 @@ function describeTracking(tracking: PoseTrackingState) {
       if (!tracking.result) return "Looking for a pose…";
       return tracking.result.status === "detected"
         ? "Pose detected."
-        : "No pose detected. Step into the camera view.";
+        : "No pose detected.";
     case "error":
       return trackingFailureMessages[tracking.reason];
   }
@@ -114,11 +114,10 @@ export function SquatAnalysisPage() {
   // Deliberately not stored: each visit starts without consent.
   const [agreed, setAgreed] = useState(false);
   const [showSkeleton, setShowSkeleton] = useState(true);
+  const poseResult = tracking?.status === "running" ? tracking.result : null;
   const poseFrame =
-    tracking?.status === "running" && tracking.result?.status === "detected"
-      ? tracking.result.frame
-      : null;
-  const angles = useSquatAngles(poseFrame);
+    poseResult?.status === "detected" ? poseResult.frame : null;
+  const analysis = useSquatAnalysis(poseResult);
   const isRunning =
     state.status === "requesting" || state.status === "active";
   const canStart = agreed && !isRunning;
@@ -203,16 +202,11 @@ export function SquatAnalysisPage() {
           {/* First, so it stays in view while squatting away from the screen. */}
           <section className="panel" aria-labelledby="measurements-title">
             <h2 id="measurements-title">Measurements</h2>
-            <AngleReadout
-              angles={[
-                { label: "Knee angle", measurement: angles?.knee ?? null },
-                { label: "Hip angle", measurement: angles?.hip ?? null },
-              ]}
-              side={angles?.side ?? null}
-            />
+            <SquatReadout analysis={analysis} />
             <p>
               Estimated 2D angles as the camera sees them; 180° is a straight
-              joint. These are not clinical measurements.
+              joint. Position and depth are approximate descriptions, not a
+              judgment of your squat or a clinical measurement.
             </p>
           </section>
 
@@ -225,7 +219,7 @@ export function SquatAnalysisPage() {
                 squat.
               </li>
               <li>Stay within about 4 metres (13 feet) of the camera.</li>
-              <li>Keep the camera still and level.</li>
+              <li>Keep the camera still, level, and about hip height.</li>
               <li>
                 Use even, adequate lighting and avoid a bright window behind
                 you.

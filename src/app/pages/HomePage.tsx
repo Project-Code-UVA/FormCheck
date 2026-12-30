@@ -28,8 +28,8 @@ export function HomePage() {
             </Link>
           </h2>
           <p className="card-copy">
-            Preview your camera and check pose tracking for side-view squat
-            analysis. Form feedback is not available yet.
+            See your knee and hip angles, position, and approximate depth from a
+            side view. Your form is not judged.
           </p>
           <span className="card-cue" aria-hidden="true">
             View camera setup →

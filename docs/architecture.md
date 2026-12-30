@@ -4,10 +4,10 @@
 
 The repository is a React/TypeScript UI with a homepage (`/`) and a squat
 analysis page (`/analysis/squat`) that shows camera setup guidance, a live
-camera preview, pose tracking status, a skeleton overlay, and estimated knee and
-hip angles. There are no squat rules, form feedback, backend, authentication, or
-server-side persistence/inference. `ExerciseAnalyzer` in `src/contracts/` has no
-implementation yet. Processing is intended to remain in the browser.
+camera preview, pose tracking status, a skeleton overlay, and side-view squat
+measurements and descriptions. There is no form judgment, repetition or phase
+detection, backend, authentication, or server-side persistence/inference.
+Processing is intended to remain in the browser.
 
 ## Intended boundaries
 
@@ -33,9 +33,12 @@ src/features/feedback/            accessible result presentation
 - **Pose estimation** will implement `PoseEstimator` with a browser ML provider
   behind an adapter. The provider SDK must not leak into the app, contracts, or
   exercise rules.
-- **Exercise analysis** will implement `ExerciseAnalyzer`, accepting
-  `PoseDetectionResult` and returning `ExerciseAnalysisResult`. Keep rules pure
-  TypeScript and exercise-specific; `no-pose-detected` must remain explicit.
+- **Exercise analysis** implements `ExerciseAnalyzer`, turning a
+  `PoseDetectionResult` (and optionally the previous analysis) into an
+  `ExerciseAnalysisResult` with that exercise's own measurement type. Keep rules
+  pure TypeScript and exercise-specific; `no-pose-detected` must remain
+  explicit. A new exercise or camera perspective adds its own analyzer without
+  changing pose estimation.
 - **Feedback presentation** renders typed findings and unavailable states; it
   does not duplicate pose logic or exercise rules.
 - **Application orchestration (`src/app/`)** coordinates the selected exercise,
@@ -100,25 +103,70 @@ src/features/feedback/            accessible result presentation
   and canvas together.
 - Colors carry no judgment about form.
 
-## Joint angles
+## Squat analysis
 
-- `exercise-analysis/geometry/` holds exercise-independent math. Normalized
-  points are scaled by the source width and height first, then the included
-  angle is `atan2(|cross|, dot)`, from 0 to 180 degrees. Coincident or
-  non-finite points and invalid image sizes give no angle.
-- `exercise-analysis/squat/squatAngles.ts` picks the landmarks: knee is
-  hip–knee–ankle and hip is shoulder–hip–knee, both from one anatomical side.
-- A landmark must pass the same reliability rule as the skeleton overlay
-  (`pose-estimation/landmarkReliability.ts`). Each angle is unavailable on its
+Code is in `exercise-analysis/squat/`, over exercise-independent math in
+`exercise-analysis/geometry/`. `squatAngles.ts` measures; `squatAnalyzer.ts`
+implements `ExerciseAnalyzer` and classifies those same measurements, so what is
+shown and what is described come from one side and one pass.
+
+**Measurement**
+
+- Normalized points are scaled by the source width and height first.
+- Knee (hip–knee–ankle) and hip (shoulder–hip–knee) angles are
+  `atan2(|cross|, dot)`, from 0 to 180 degrees.
+- Thigh elevation is the knee-to-hip line's angle from horizontal, positive
+  while the hip is higher and the same facing either way.
+- Landmarks must pass the same reliability rule as the skeleton overlay
+  (`pose-estimation/landmarkReliability.ts`). Each value is unavailable on its
   own if its landmarks fail.
-- Side choice, in order: the side that yields more angles; else the previous
-  side; else (first frame) the side whose weakest reported score is higher; else
-  the left. The previous side is forgotten when the pose is lost or analysis
-  stops.
-- Nothing is smoothed, and no value outlives its frame. Numbers are rounded only
-  for display and are not announced by screen readers.
-- `useSquatAngles` (in `src/app/`) carries the side between frames, and
-  `feedback/AngleReadout` displays the values.
+- Side choice, in order: the side that yields more values; else the side with a
+  knee angle; else the previous side; else the side whose weakest reported
+  score is higher; else the left. Left and right are never mixed.
+
+**Classification** (`defaultSquatThresholds`; pass others to
+`createSquatAnalyzer`)
+
+| Result | Rule | Leaves only past |
+| --- | --- | --- |
+| Standing | knee ≥ 160° | below 157° |
+| Lowered | knee ≤ 100° | above 103° |
+| Partially lowered | in between | |
+| Hip level with knee | thigh within ±10° of horizontal | beyond ±13° |
+| Hip above or below knee | otherwise | |
+
+- Depth is reported in the lowered position, or whenever the hip has reached
+  knee level outside standing.
+- 160° allows for estimator error in a straight leg. 100° marks a clearly bent
+  position that begins before the thigh is level; depth then says how far the
+  hip has come. ±10° absorbs landmark uncertainty, since hip and knee landmarks
+  are estimated joint positions, not the surfaces used to judge depth.
+- The "leaves only past" margin of 3° stops a held position from flickering.
+  It depends only on the previous category, not on time. It applies only while
+  the same side is tracked without interruption: switching sides, unreliable
+  tracking, and a lost pose all start again from the exact thresholds. A
+  displayed angle up to 3° past a threshold can therefore still carry the
+  previous description.
+
+**Limitations**
+
+- These thresholds are provisional. They were spot-checked against one
+  side-view video, not validated across people, bodies, or cameras.
+- Values are 2D projections. Any view other than side-on changes them, and the
+  app does not detect the viewing angle. A rolled camera shifts depth by the
+  roll angle.
+- Position comes from the knee alone, so sitting with straight legs reads as
+  standing, and there is no notion of moving up or down.
+- Nothing is smoothed. A brief loss on the analyzed side can switch sides, and
+  it stays switched while the other side is at least as complete.
+
+**Presentation**
+
+`useSquatAnalysis` (in `src/app/`) passes each result and the frame before's
+analysis to the analyzer, and drops it when analysis stops. An unreliable frame
+keeps only the preferred side; a frame without a pose keeps nothing.
+`feedback/SquatReadout` shows the values. Only the descriptive sentences are
+announced, and only when they change.
 
 ## Pose and geometry conventions
 
@@ -148,9 +196,10 @@ src/features/feedback/            accessible result presentation
 
 ## Analysis growth
 
-The current result describes an analysis outcome and findings; it does not
-implement repetitions or aggregate a workout. When repetition-level behavior is
-specified, add a typed repetition summary as an additive result/session field
+Each result describes one instant: typed measurements defined by the exercise,
+and findings. It does not implement repetitions or aggregate a workout. When
+repetition-level behavior is specified, add a typed repetition summary as an
+additive result/session field
 with stable identifiers, time bounds, and per-repetition findings. Keep
 frame-level findings distinguishable from repetition and session summaries;
 do not add speculative repetition types before their rules and UX are defined.

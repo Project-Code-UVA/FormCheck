@@ -29,14 +29,14 @@ const pageHeading = (name: string) =>
   screen.queryByRole("heading", { level: 1, name });
 
 describe("homepage", () => {
-  it("introduces the squat MVP without claiming analysis is available", () => {
+  it("introduces the squat MVP without claiming to judge form", () => {
     renderAt("/");
 
     expect(pageHeading(homeHeading)).toBeTruthy();
     expect(
       screen.getByRole("link", { name: "Squat form" }).getAttribute("href"),
     ).toBe("/analysis/squat");
-    expect(screen.getByText(/not available yet/i)).toBeTruthy();
+    expect(screen.getByText(/form is not judged/i)).toBeTruthy();
   });
 });
 

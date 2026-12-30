@@ -1,27 +1,38 @@
 import type { AngleMeasurement, BodySide } from "../../../contracts/analysis";
 import type { PoseFrame, PoseLandmark } from "../../../contracts/pose";
 import { isReliableLandmark } from "../../pose-estimation/landmarkReliability";
-import { angleAtDegrees, toPixelPoint } from "../geometry/angle";
+import {
+  angleAtDegrees,
+  elevationDegrees,
+  toPixelPoint,
+  type Point2D,
+} from "../geometry/angle";
 
 export interface SquatAngles {
-  /** Null when neither angle can be measured on either side. */
+  /** Null when nothing can be measured on either side. */
   side: BodySide | null;
   knee: AngleMeasurement;
   hip: AngleMeasurement;
+  /** Elevation of the knee-to-hip line; positive while the hip is higher. */
+  thigh: AngleMeasurement;
 }
 
 type Part = "shoulder" | "hip" | "knee" | "ankle";
 
-// The middle landmark is the joint being measured.
+// For the joint angles, the middle landmark is the joint being measured.
 const kneeParts = ["hip", "knee", "ankle"] as const;
 const hipParts = ["shoulder", "hip", "knee"] as const;
+const thighParts = ["knee", "hip"] as const;
 
 const unavailable: AngleMeasurement = { status: "unavailable" };
 
 function measureSide(frame: PoseFrame, side: BodySide) {
   const used: PoseLandmark[] = [];
 
-  function measure(parts: readonly [Part, Part, Part]): AngleMeasurement {
+  function measure(
+    parts: readonly Part[],
+    calculate: (points: Point2D[]) => number | null,
+  ): AngleMeasurement {
     const landmarks = parts.flatMap((part) => {
       const found = frame.landmarks.find(
         ({ name }) => name === `${side}_${part}`,
@@ -30,19 +41,22 @@ function measureSide(frame: PoseFrame, side: BodySide) {
     });
     if (landmarks.length !== parts.length) return unavailable;
 
-    const [first, vertex, last] = landmarks.map((landmark) =>
-      toPixelPoint(landmark, frame.imageSize),
+    const points = landmarks.flatMap(
+      (landmark) => toPixelPoint(landmark, frame.imageSize) ?? [],
     );
-    const degrees =
-      first && vertex && last ? angleAtDegrees(first, vertex, last) : null;
+    if (points.length !== parts.length) return unavailable;
+    const degrees = calculate(points);
     if (degrees === null) return unavailable;
 
     used.push(...landmarks);
     return { status: "available", degrees };
   }
 
-  const knee = measure(kneeParts);
-  const hip = measure(hipParts);
+  const joint = ([first, vertex, last]: Point2D[]) =>
+    angleAtDegrees(first, vertex, last);
+  const knee = measure(kneeParts, joint);
+  const hip = measure(hipParts, joint);
+  const thigh = measure(thighParts, ([from, to]) => elevationDegrees(from, to));
   const scores = used
     .flatMap((l) => [l.visibility, l.confidence])
     .filter((score) => score !== undefined);
@@ -51,8 +65,10 @@ function measureSide(frame: PoseFrame, side: BodySide) {
     side,
     knee,
     hip,
-    available: [knee, hip].filter((m) => m.status === "available").length,
-    /** The lowest reported score behind the angles, if any was reported. */
+    thigh,
+    available: [knee, hip, thigh].filter((m) => m.status === "available")
+      .length,
+    /** The lowest reported score behind them, if any was reported. */
     weakestScore: scores.length ? Math.min(...scores) : null,
   };
 }
@@ -60,8 +76,9 @@ function measureSide(frame: PoseFrame, side: BodySide) {
 type SideMeasurement = ReturnType<typeof measureSide>;
 
 /**
- * Prefers the side that yields more angles, then the previous side. With
- * neither to go on, the better-scored side wins, and the left if unscored.
+ * Prefers, in order: the side with more measurements, the side with a knee
+ * angle (which decides the position), the previous side, then the better-scored
+ * side, and the left if unscored.
  */
 function chooseSide(
   left: SideMeasurement,
@@ -71,6 +88,9 @@ function chooseSide(
   if (!left.available && !right.available) return null;
   if (left.available !== right.available) {
     return left.available > right.available ? left : right;
+  }
+  if (left.knee.status !== right.knee.status) {
+    return left.knee.status === "available" ? left : right;
   }
   if (previous) return previous === "left" ? left : right;
 
@@ -82,8 +102,8 @@ function chooseSide(
 }
 
 /**
- * Knee and hip angles from one side of the body, in the plane of the image.
- * Pass the side used for the last frame so that it is kept while it suffices.
+ * Knee, hip, and thigh angles from one side of the body, in the plane of the
+ * image. Pass the last side used so that it is kept while it suffices.
  */
 export function measureSquatAngles(
   frame: PoseFrame,
@@ -94,7 +114,14 @@ export function measureSquatAngles(
     measureSide(frame, "right"),
     previousSide,
   );
-  return chosen
-    ? { side: chosen.side, knee: chosen.knee, hip: chosen.hip }
-    : { side: null, knee: unavailable, hip: unavailable };
+  if (!chosen) {
+    return {
+      side: null,
+      knee: unavailable,
+      hip: unavailable,
+      thigh: unavailable,
+    };
+  }
+  const { side, knee, hip, thigh } = chosen;
+  return { side, knee, hip, thigh };
 }
