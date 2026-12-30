@@ -28,8 +28,8 @@ export function HomePage() {
             </Link>
           </h2>
           <p className="card-copy">
-            See how to set up for side-view squat analysis. Camera capture and
-            pose analysis are not connected yet.
+            Set up and preview your camera for side-view squat analysis. Pose
+            analysis is not connected yet.
           </p>
           <span className="card-cue" aria-hidden="true">
             View camera setup →
@@ -40,8 +40,8 @@ export function HomePage() {
 
       <p className="privacy-note">
         <span aria-hidden="true">◆</span>
-        Privacy is a foundation: this version does not request camera access or
-        send video anywhere.
+        Privacy is a foundation: your camera starts only when you ask, and video
+        stays on your device. It is not recorded or uploaded.
       </p>
     </>
   );

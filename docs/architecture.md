@@ -3,8 +3,8 @@
 ## Current state
 
 The repository is a React/TypeScript UI with a homepage (`/`) and a squat
-analysis page (`/analysis/squat`) that shows camera setup guidance and
-placeholders. There is no video or camera workflow, pose-estimation
+analysis page (`/analysis/squat`) that shows camera setup guidance, a live
+camera preview, and a results placeholder. There is no pose-estimation
 implementation, joint-angle calculations, squat rules, backend, authentication,
 or server-side persistence/inference. The interfaces in `src/contracts/` define
 integration seams only; they do not perform analysis. Processing is intended to
@@ -45,6 +45,21 @@ src/features/feedback/            accessible result presentation
   the shared `AppLayout`; pages live in `src/app/pages/` and set their document
   title with `usePageTitle`. Unknown paths redirect to `/`.
 
+## Camera lifecycle
+
+- `createCameraController` (framework-free) owns the media stream and its
+  states: idle, requesting, active, and error. `useCamera` exposes it to React
+  and releases the camera on unmount and `pagehide`.
+- Orchestration passes a `videoRef` to `CameraPreview`. While the state is
+  active, that element is the frame source for consumers such as a pose
+  estimator. Its `videoWidth` and `videoHeight` are zero until the first
+  metadata loads, so consumers must wait for them.
+- A browser permission request cannot be aborted. Only one is kept outstanding
+  per controller, and a stream that arrives after stop or unmount is released
+  immediately.
+- The preview is not mirrored and is never cropped or stretched. It can be
+  letterboxed, so overlays must align to the video content, not the element box.
+
 ## Pose and geometry conventions
 
 - Landmark names use the shared lowercase `snake_case` `PoseLandmarkName`
@@ -78,7 +93,7 @@ do not add speculative repetition types before their rules and UX are defined.
 ## Data and privacy principles
 
 - Keep video processing, ML inference, and exercise analysis client-side.
-- Do not request camera permission until a user-initiated capture flow exists.
+- Do not request camera permission until the user starts capture.
 - Prefer passing pose frames and feedback through the application over retaining
   raw video.
 - Make missing or insufficient pose data explicit; do not report it as a

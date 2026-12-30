@@ -262,6 +262,18 @@ main:focus {
   text-align: center;
 }
 
+.camera-preview {
+  display: block;
+  width: 100%;
+  /* Keeps the controls below on screen on short laptop displays. */
+  max-height: 55vh;
+  /* Use the camera's own ratio once known; contain never stretches or crops. */
+  aspect-ratio: auto 16 / 9;
+  border-radius: 18px;
+  background: #18332f;
+  object-fit: contain;
+}
+
 .camera-placeholder p,
 .session-controls p,
 .panel p:last-child,
@@ -284,19 +296,40 @@ main:focus {
   flex: 1 1 240px;
 }
 
-.primary-button {
-  padding: 12px 20px;
-  border: 0;
+.primary-button,
+.secondary-button {
+  padding: 11px 19px;
+  border: 1px solid #1b5146;
   border-radius: 11px;
-  background: #1b5146;
-  color: white;
   font-weight: 650;
+  cursor: pointer;
 }
 
-.primary-button:disabled {
+.primary-button {
+  background: #1b5146;
+  color: white;
+}
+
+.secondary-button {
+  background: #fff;
+  color: #1b5146;
+}
+
+.primary-button[aria-disabled="true"],
+.secondary-button[aria-disabled="true"] {
+  border-color: #dfe7e2;
   background: #dfe7e2;
   color: #60716a;
   cursor: not-allowed;
+}
+
+button:focus-visible {
+  outline: 2px solid #337260;
+  outline-offset: 3px;
+}
+
+.session-controls .camera-error {
+  color: #8a3f24;
 }
 
 .analysis-sidebar {

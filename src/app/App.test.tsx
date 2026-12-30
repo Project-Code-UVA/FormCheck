@@ -75,7 +75,7 @@ describe("navigation", () => {
 });
 
 describe("squat analysis page", () => {
-  it("explains camera setup and keeps starting disabled", () => {
+  it("explains camera setup before the camera is started", () => {
     renderAt("/analysis/squat");
 
     expect(pageHeading(squatHeading)).toBeTruthy();
@@ -83,9 +83,5 @@ describe("squat analysis page", () => {
     expect(screen.getByText(/entire body/i)).toBeTruthy();
     expect(screen.getByText(/adequate lighting/i)).toBeTruthy();
     expect(screen.getByText(/camera preview will appear here/i)).toBeTruthy();
-    expect(
-      screen.getByRole<HTMLButtonElement>("button", { name: "Start analysis" })
-        .disabled,
-    ).toBe(true);
   });
 });

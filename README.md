@@ -5,16 +5,24 @@ product direction is a squat MVP, with pose estimation and video processing
 intended to run in the browser.
 
 This repository currently contains the TypeScript/React application, a homepage,
-a squat analysis page with camera setup guidance, and provider-neutral pose and
-analysis contracts. It does **not** capture video, run pose estimation,
-calculate joint angles, or evaluate squat form.
+a squat analysis page with camera setup guidance and a live camera preview, and
+provider-neutral pose and analysis contracts. It does **not** run pose
+estimation, calculate joint angles, or evaluate squat form.
 
 ## Pages
 
 - `/` — homepage and exercise selection
-- `/analysis/squat` — side-view squat analysis page (layout only for now)
+- `/analysis/squat` — side-view squat analysis page (camera preview only for
+  now)
 
 Unknown paths redirect to `/`.
+
+## Camera and privacy
+
+The camera is requested only when you choose **Start analysis**, using the
+browser's default camera and no microphone. Video stays on your device: it is
+not recorded, uploaded, or stored. Stopping or leaving the page releases the
+camera. Browsers allow camera access only over HTTPS or on `localhost`.
 
 ## Getting started
 
@@ -53,7 +61,8 @@ behavior.
 
 ## Deployment requirements
 
-No hosting provider has been chosen. FormCheck is a single-page app with
+No hosting provider has been chosen. The host must serve the app over HTTPS,
+which browsers require for camera access. FormCheck is a single-page app with
 client-side routing, so the host must serve `index.html` for paths that do not
 match a file. Otherwise, opening or refreshing `/analysis/squat` returns a 404.
 The Vite development and preview servers already do this. The app also assumes

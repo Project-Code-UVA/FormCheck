@@ -44,6 +44,10 @@ pose frames in `src/features/exercise-analysis/squat/`.
 
 ## Build user-controlled video capture
 
+**Status:** Capture, camera states, and track release are implemented in
+`src/features/video-capture/`. Releasing pose-provider resources and handling
+`no-pose-detected` wait for the pose estimator.
+
 **Goal:** Add browser video capture under
 `src/features/video-capture/` and connect it through app orchestration.
 
