@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 import type { PoseTrackingState } from "../../features/pose-estimation/poseTracker";
+import { PoseOverlay } from "../../features/pose-overlay/PoseOverlay";
 import { usePoseTracking } from "../../features/pose-estimation/usePoseTracking";
 import { CameraPreview } from "../../features/video-capture/CameraPreview";
 import type {
@@ -110,6 +111,11 @@ export function SquatAnalysisPage() {
   );
   // Deliberately not stored: each visit starts without consent.
   const [agreed, setAgreed] = useState(false);
+  const [showSkeleton, setShowSkeleton] = useState(true);
+  const poseFrame =
+    tracking?.status === "running" && tracking.result?.status === "detected"
+      ? tracking.result.frame
+      : null;
   const isRunning =
     state.status === "requesting" || state.status === "active";
   const canStart = agreed && !isRunning;
@@ -134,7 +140,18 @@ export function SquatAnalysisPage() {
             Camera
           </h2>
           {state.status === "active" ? (
-            <CameraPreview stream={state.stream} videoRef={videoRef} />
+            <div className="camera-stage">
+              <CameraPreview stream={state.stream} videoRef={videoRef} />
+              {showSkeleton && <PoseOverlay frame={poseFrame} />}
+              <label className="skeleton-toggle">
+                <input
+                  type="checkbox"
+                  checked={showSkeleton}
+                  onChange={(event) => setShowSkeleton(event.target.checked)}
+                />
+                Show skeleton
+              </label>
+            </div>
           ) : (
             <div className="camera-placeholder">
               <p>

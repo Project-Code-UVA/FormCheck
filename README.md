@@ -5,16 +5,16 @@ product direction is a squat MVP, with pose estimation and video processing
 intended to run in the browser.
 
 This repository currently contains the TypeScript/React application, a homepage,
-a squat analysis page with camera setup guidance, a live camera preview, and
-in-browser pose tracking status, and provider-neutral pose and analysis
-contracts. It does **not** draw a skeleton, calculate joint angles, or evaluate
-squat form.
+a squat analysis page with camera setup guidance, a live camera preview,
+in-browser pose tracking with a skeleton overlay, and provider-neutral pose and
+analysis contracts. It does **not** calculate joint angles or evaluate squat
+form.
 
 ## Pages
 
 - `/` — homepage and exercise selection
-- `/analysis/squat` — side-view squat analysis page (camera preview and pose
-  tracking status for now)
+- `/analysis/squat` — side-view squat analysis page (camera preview, pose
+  tracking, and skeleton overlay for now)
 
 Unknown paths redirect to `/`.
 
@@ -75,7 +75,8 @@ and fails on warnings as well as errors.
 - `src/app/` — routing, shared layout, pages (`src/app/pages/`), and composition
 - `src/contracts/` — shared, provider-neutral pose and analysis interfaces
 - `src/features/` — feature modules, added when implementation exists:
-  video capture, pose estimation, exercise analysis, and feedback presentation
+  video capture, pose estimation, pose overlay, exercise analysis, and feedback
+  presentation
 - `src/test/` — shared test setup
 - `docs/architecture.md` — module boundaries and current non-goals
 - `docs/development-tasks.md` — issue-ready task drafts with acceptance criteria

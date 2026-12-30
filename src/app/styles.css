@@ -275,6 +275,35 @@ main:focus {
   object-fit: contain;
 }
 
+.camera-stage {
+  position: relative;
+}
+
+/* Exactly covers the video; drawing accounts for its letterboxing. */
+.pose-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 18px;
+  pointer-events: none;
+}
+
+.skeleton-toggle {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 90%);
+  font-size: 0.8rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
 .camera-placeholder p,
 .session-controls p,
 .panel p:last-child,
@@ -357,14 +386,16 @@ button:focus-visible {
   font-weight: 650;
 }
 
-.consent input {
+.consent input,
+.skeleton-toggle input {
   width: 16px;
   height: 16px;
   margin: 0;
   accent-color: #1b5146;
 }
 
-.consent input:focus-visible {
+.consent input:focus-visible,
+.skeleton-toggle input:focus-visible {
   outline: 2px solid #337260;
   outline-offset: 3px;
 }

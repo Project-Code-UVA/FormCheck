@@ -14,11 +14,17 @@ export function resetFakeMediaPipe() {
   PoseLandmarker.createFromOptions.mockReset().mockResolvedValue(landmarker);
 }
 
-const point = { x: 0.5, y: 0.25, z: -0.1, visibility: 0.9 };
+// A whole body, every landmark reliable and at a different position.
+const body = Array.from({ length: 33 }, (_, index) => ({
+  x: 0.3 + index * 0.01,
+  y: 0.1 + index * 0.025,
+  z: -0.1,
+  visibility: 0.9,
+}));
 
 export const poseResult = {
-  landmarks: [[point]],
-  worldLandmarks: [[point]],
+  landmarks: [body],
+  worldLandmarks: [body],
 };
 
 export const emptyResult = { landmarks: [], worldLandmarks: [] };

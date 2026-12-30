@@ -14,6 +14,7 @@ import {
   installMediaDevices,
   removeMediaDevices,
 } from "../test/fakeCamera";
+import { installFakeCanvas } from "../test/fakeCanvas";
 import * as sdk from "../test/fakeMediaPipe";
 import { installVideoFrames } from "../test/fakeVideoFrames";
 import { App } from "./App";
@@ -21,12 +22,14 @@ import { App } from "./App";
 vi.mock("@mediapipe/tasks-vision", () => import("../test/fakeMediaPipe"));
 
 let frames: ReturnType<typeof installVideoFrames>;
+let canvas: ReturnType<typeof installFakeCanvas>;
 let camera: ReturnType<typeof createFakeStream>;
 
 beforeEach(() => {
   sdk.resetFakeMediaPipe();
   sdk.detectForVideo.mockReturnValue(sdk.poseResult);
   frames = installVideoFrames();
+  canvas = installFakeCanvas();
   camera = createFakeStream();
   installMediaDevices().mockImplementation(async () => camera.stream);
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -37,6 +40,7 @@ afterEach(() => {
   cleanup();
   removeMediaDevices();
   frames.uninstall();
+  canvas.uninstall();
   vi.restoreAllMocks();
 });
 
@@ -50,7 +54,13 @@ function renderSquatPage() {
   );
 }
 
-const consent = () => screen.getByRole<HTMLInputElement>("checkbox");
+const consent = () =>
+  screen.getByRole<HTMLInputElement>("checkbox", { name: /i agree/i });
+
+const skeletonToggle = () =>
+  screen.getByRole<HTMLInputElement>("checkbox", { name: "Show skeleton" });
+
+const overlay = () => document.querySelector("canvas");
 
 const startUnavailable = () =>
   screen
@@ -251,5 +261,73 @@ describe("pose tracking", () => {
 
     expect(status()).toMatch(/pose tracking failed/i);
     expect(sdk.close).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("skeleton overlay", () => {
+  const boneCount = 18;
+
+  it("draws a detected pose and clears it when the pose is lost", async () => {
+    renderAndConsent();
+    await startTracking();
+    expect(skeletonToggle().checked).toBe(true);
+    expect(canvas.lines).toHaveLength(0);
+
+    await nextFrame();
+    expect(canvas.lines).toHaveLength(boneCount);
+
+    sdk.detectForVideo.mockReturnValue(sdk.emptyResult);
+    await nextFrame();
+    expect(canvas.lines).toHaveLength(0);
+    expect(canvas.dots).toHaveLength(0);
+  });
+
+  it("can be hidden without stopping pose estimation", async () => {
+    renderAndConsent();
+    await startTracking();
+    await nextFrame();
+
+    fireEvent.click(skeletonToggle());
+    expect(overlay()).toBeNull();
+    canvas.erase();
+    await nextFrame();
+    expect(sdk.detectForVideo).toHaveBeenCalledTimes(2);
+    expect(status()).toMatch(/\. pose detected/i);
+    expect(sdk.close).not.toHaveBeenCalled();
+    expect(canvas.lines).toHaveLength(0);
+
+    fireEvent.click(skeletonToggle());
+    expect(canvas.lines).toHaveLength(boneCount);
+  });
+
+  it("clears the drawing when inference fails", async () => {
+    renderAndConsent();
+    await startTracking();
+    await nextFrame();
+
+    sdk.detectForVideo.mockImplementation(() => {
+      throw new Error("graph error");
+    });
+    await nextFrame();
+
+    expect(canvas.lines).toHaveLength(0);
+    expect(canvas.dots).toHaveLength(0);
+  });
+
+  it("is removed on stop and starts the next session empty", async () => {
+    renderAndConsent();
+    await startTracking();
+    await nextFrame();
+
+    await click("Stop analysis");
+    expect(overlay()).toBeNull();
+    expect(canvas.observing).toBe(0);
+
+    camera = createFakeStream();
+    await click("Start analysis");
+    expect(overlay()).toBeTruthy();
+    expect(canvas.lines).toHaveLength(0);
+    await waitForStatus(/looking for a pose/i);
+    expect(canvas.lines).toHaveLength(0);
   });
 });

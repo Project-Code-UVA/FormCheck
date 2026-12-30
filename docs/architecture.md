@@ -4,8 +4,8 @@
 
 The repository is a React/TypeScript UI with a homepage (`/`) and a squat
 analysis page (`/analysis/squat`) that shows camera setup guidance, a live
-camera preview, pose tracking status, and a results placeholder. There are no
-joint-angle calculations, squat rules, skeleton rendering, backend,
+camera preview, pose tracking status, a skeleton overlay, and a results
+placeholder. There are no joint-angle calculations, squat rules, backend,
 authentication, or server-side persistence/inference. `ExerciseAnalyzer` in
 `src/contracts/` has no implementation yet. Processing is intended to remain in
 the browser.
@@ -18,6 +18,7 @@ src/app/pages/                   one component per route
 src/contracts/                   shared provider-neutral types
 src/features/video-capture/      browser media input
 src/features/pose-estimation/    browser ML runtime adapter
+src/features/pose-overlay/       skeleton drawing over the video
 src/features/exercise-analysis/  exercise-specific pure TypeScript rules
 src/features/feedback/            accessible result presentation
 ```
@@ -80,6 +81,25 @@ src/features/feedback/            accessible result presentation
   Worker.
 - The model is committed under `model/` and the WebAssembly files come from the
   pinned npm package; both are served by the app.
+
+## Pose overlay
+
+- `skeleton.ts` (pure TypeScript) picks the body connections, drops unreliable
+  landmarks, and maps the rest into the video content area of an
+  `object-fit: contain` box. `drawPose.ts` draws them; `PoseOverlay` is the React
+  canvas.
+- It consumes `PoseFrame` only, so it does not depend on the pose provider or
+  the exercise.
+- A landmark is drawn only if it lies inside the source image and every score it
+  reports (`visibility`, `confidence`) is at least 0.5. A missing score does not
+  count against it.
+- The canvas must cover the video element exactly. It redraws when a new result
+  arrives or it is resized, at the screen's pixel ratio; there is no animation
+  loop. The skeleton therefore trails fast movement by up to one inference
+  interval plus inference time.
+- Mirroring is not applied. If the preview is ever mirrored, mirror the video
+  and canvas together.
+- Colors carry no judgment about form.
 
 ## Pose and geometry conventions
 
