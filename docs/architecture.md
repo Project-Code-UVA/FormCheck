@@ -76,6 +76,11 @@ src/features/feedback/            accessible result presentation
   `requestVideoFrameCallback`, never overlaps calls, pauses while the document
   is hidden, and disposes of the estimator on stop or failure. Without that
   browser API it reports `unsupported` and loads nothing.
+- **Stalled load:** if loading the provider and model takes more than 60
+  seconds, the tracker reports `load-timeout` and disposes of the estimator,
+  which releases anything that arrives later. The SDK call cannot be aborted and
+  later loads queue behind it, so the user is told to reload the page. A later
+  session recovers without a reload only if that call does eventually finish.
 - **Interrupted video:** the tracker reports `interrupted` when the camera track
   is muted, the video element reports `waiting`, `stalled`, or `pause`, its size
   becomes zero, or no usable frame arrives for 2 seconds (including never

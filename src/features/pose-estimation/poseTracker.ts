@@ -11,7 +11,11 @@ export type PoseTrackingState =
   | { status: "interrupted" }
   | {
       status: "error";
-      reason: "unsupported" | "load-failed" | "inference-failed";
+      reason:
+        | "unsupported"
+        | "load-failed"
+        | "load-timeout"
+        | "inference-failed";
     };
 
 // About 15 per second. Just under 1000 / 15 so that a 30 fps camera, whose
@@ -21,6 +25,11 @@ const MIN_INTERVAL_MS = 60;
 // Far longer than the gap between frames from a slow camera, or a slow
 // inference, yet short enough that a frozen picture is not described for long.
 const FRAME_TIMEOUT_MS = 2000;
+
+// The first load downloads about 20 MB, so this allows for a slow connection.
+const LOAD_TIMEOUT_MS = 60_000;
+
+type FailureReason = Extract<PoseTrackingState, { status: "error" }>["reason"];
 
 /**
  * Runs pose estimation on new video frames until the returned function is
@@ -37,6 +46,7 @@ export function startPoseTracking(
   let estimator: PoseEstimator | null = null;
   let frameHandle: number | undefined;
   let frameTimer: ReturnType<typeof setTimeout> | undefined;
+  let loadTimer: ReturnType<typeof setTimeout> | undefined;
   let lastTimestampMs = -Infinity;
   let result: PoseDetectionResult | null = null;
   let hasSeenFrame = false;
@@ -105,6 +115,7 @@ export function startPoseTracking(
     stopped = true;
     if (frameHandle !== undefined) video.cancelVideoFrameCallback(frameHandle);
     clearTimeout(frameTimer);
+    clearTimeout(loadTimer);
     for (const [target, type, listener] of listeners) {
       target?.removeEventListener(type, listener);
     }
@@ -112,7 +123,7 @@ export function startPoseTracking(
     estimator?.dispose().catch(() => {});
   }
 
-  function fail(reason: "unsupported" | "load-failed" | "inference-failed") {
+  function fail(reason: FailureReason) {
     if (stopped) return;
     stop();
     onState({ status: "error", reason });
@@ -164,6 +175,9 @@ export function startPoseTracking(
     if (typeof video.requestVideoFrameCallback !== "function") {
       return fail("unsupported");
     }
+    // A load cannot be aborted. Giving up disposes of the estimator, so that it
+    // releases whatever it eventually loads.
+    loadTimer = setTimeout(() => fail("load-timeout"), LOAD_TIMEOUT_MS);
     try {
       const loaded = await loadEstimator();
       if (stopped) return await loaded.dispose();
@@ -174,6 +188,7 @@ export function startPoseTracking(
       return fail("load-failed");
     }
     if (stopped) return;
+    clearTimeout(loadTimer);
     for (const [target, type, listener] of listeners) {
       target?.addEventListener(type, listener);
     }

@@ -211,6 +211,65 @@ describe("startPoseTracking", () => {
   });
 });
 
+describe("startPoseTracking with a stalled load", () => {
+  async function stall(estimator = createFakeEstimator()) {
+    let finishLoading = () => {};
+    estimator.initialize.mockReturnValue(
+      new Promise((resolve) => {
+        finishLoading = () => resolve();
+      }),
+    );
+    const tracked = await track(estimator);
+    return { ...tracked, finishLoading };
+  }
+
+  it("gives up after 60 seconds and disposes of the estimator", async () => {
+    const { estimator, states, finishLoading } = await stall();
+
+    await advance(59_999);
+    expect(states).toEqual([]);
+    await advance(1);
+    expect(states).toEqual([{ status: "error", reason: "load-timeout" }]);
+    expect(estimator.dispose).toHaveBeenCalled();
+
+    finishLoading();
+    await settle();
+
+    expect(states).toHaveLength(1);
+    expect(frames.waiting).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("also covers loading the provider itself", async () => {
+    const onState = vi.fn();
+    startPoseTracking(
+      document.createElement("video"),
+      undefined,
+      () => new Promise(() => {}),
+      onState,
+    );
+
+    await advance(60_000);
+
+    expect(onState).toHaveBeenCalledWith({
+      status: "error",
+      reason: "load-timeout",
+    });
+  });
+
+  it("drops the load timeout when stopped or loaded", async () => {
+    const stopped = await stall();
+    stopped.stop();
+    expect(vi.getTimerCount()).toBe(0);
+
+    const loaded = await track();
+    await advance(60_000);
+    expect(loaded.states).not.toContainEqual(
+      expect.objectContaining({ status: "error" }),
+    );
+  });
+});
+
 describe("startPoseTracking with an interrupted video", () => {
   function createSource() {
     return {

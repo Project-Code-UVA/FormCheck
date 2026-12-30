@@ -265,6 +265,124 @@ describe("pose tracking", () => {
   });
 });
 
+describe("a model load that stalls", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  const loads = () => sdk.PoseLandmarker.createFromOptions.mock.calls.length;
+
+  async function startAndStall() {
+    const finishLoading = delayModel();
+    renderAndConsent();
+    await click("Start analysis");
+    await modelRequested();
+    await advance(60_000);
+    return finishLoading;
+  }
+
+  async function restart() {
+    await click("Stop analysis");
+    camera = createFakeStream();
+    await click("Start analysis");
+  }
+
+  it("is reported, with the camera still on, and closed if it arrives", async () => {
+    const finishLoading = await startAndStall();
+
+    expect(status()).toMatch(/camera is on/i);
+    expect(status()).toMatch(/taking too long.*reload the page/i);
+    expect(camera.track.stop).not.toHaveBeenCalled();
+
+    await finishLoading();
+
+    expect(sdk.close).toHaveBeenCalledTimes(1);
+    expect(status()).toMatch(/reload the page/i);
+    expect(frames.waiting).toBe(0);
+  });
+
+  it("is never loaded over while it is unresolved", async () => {
+    const finishLoading = await startAndStall();
+
+    await restart();
+    await advance(60_000);
+
+    expect(loads()).toBe(1);
+    expect(status()).toMatch(/reload the page/i);
+    // Settle it: later loads queue behind it.
+    await finishLoading();
+    await act(() => vi.dynamicImportSettled());
+    expect(loads()).toBe(1);
+    expect(sdk.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets a waiting session track once it finishes", async () => {
+    const finishLoading = await startAndStall();
+    await restart();
+
+    sdk.PoseLandmarker.createFromOptions.mockResolvedValue(sdk.landmarker);
+    await finishLoading();
+    await waitForStatus(/looking for a pose/i);
+
+    expect(loads()).toBe(2);
+    expect(sdk.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not interfere with a load that is merely slow", async () => {
+    const finishLoading = delayModel();
+    renderAndConsent();
+    await click("Start analysis");
+    await modelRequested();
+
+    await advance(55_000);
+    expect(status()).toMatch(/loading the pose model/i);
+    await finishLoading();
+    await waitForStatus(/looking for a pose/i);
+    await nextFrame();
+    await advance(10_000);
+
+    expect(status()).not.toMatch(/too long/i);
+  });
+});
+
+describe("repeated sessions", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it("leave no models, timers, frame callbacks, or listeners behind", async () => {
+    renderAndConsent();
+
+    for (let session = 1; session <= 3; session += 1) {
+      camera = createFakeStream();
+      const added = vi.spyOn(camera.track, "addEventListener");
+      const removed = vi.spyOn(camera.track, "removeEventListener");
+      await startTracking();
+      await nextFrame();
+
+      await click("Stop analysis");
+
+      expect(sdk.close).toHaveBeenCalledTimes(session);
+      expect(frames.waiting).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
+      const muteListener = added.mock.calls.find(([type]) => type === "mute");
+      expect(removed).toHaveBeenCalledWith(...muteListener!);
+    }
+  });
+});
+
 describe("skeleton overlay", () => {
   const boneCount = 18;
 

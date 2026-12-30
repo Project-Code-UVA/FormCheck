@@ -46,6 +46,9 @@ const trackingFailureMessages = {
     "This browser does not support pose tracking. Use a current version of Chrome, Edge, Safari, or Firefox.",
   "load-failed":
     "Pose tracking could not be loaded. Stop and start analysis to try again.",
+  // A stalled load blocks later ones, so only a reload is sure to help.
+  "load-timeout":
+    "Pose tracking is taking too long to load. Check your connection, then reload the page to try again.",
   "inference-failed":
     "Pose tracking failed. Stop and start analysis to try again.",
 };
