@@ -66,7 +66,8 @@ later). Other browsers show a message and do not load MediaPipe.
 
 ## Getting started
 
-Requirements: Node.js 22.22.2 or newer and npm.
+Requirements: npm and Node.js 22.22.2 or later in 22.x, 24.15.0 or later in
+24.x, or 26 or later. Node 23 and 25 are not supported.
 
 ```sh
 npm ci
