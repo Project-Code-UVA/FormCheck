@@ -55,7 +55,25 @@ export interface PoseLandmark {
   y: number;
   /** Relative depth in source-image width units; positive is farther from camera. */
   z: number;
+  /** Optional likelihood in [0, 1] that the landmark is visible, not occluded. */
+  visibility?: number;
   /** Optional landmark-presence confidence in [0, 1], not a calibrated probability. */
+  confidence?: number;
+}
+
+/**
+ * An estimated 3D position. The field names differ from PoseLandmark so that
+ * the two coordinate spaces cannot be passed in place of each other.
+ */
+export interface PoseWorldLandmark {
+  name: PoseLandmarkName;
+  /** Estimated metres from the midpoint of the hips; positive is image right. */
+  xMeters: number;
+  /** Estimated metres from the midpoint of the hips; positive is down. */
+  yMeters: number;
+  /** Estimated metres from the midpoint of the hips; positive is farther from camera. */
+  zMeters: number;
+  visibility?: number;
   confidence?: number;
 }
 
@@ -65,6 +83,8 @@ export interface PoseFrame {
   /** The input ImageFrame timestamp, in the same stream-relative time base. */
   timestampMs: number;
   landmarks: readonly PoseLandmark[];
+  /** Absent when the provider does not estimate 3D positions. */
+  worldLandmarks?: readonly PoseWorldLandmark[];
 }
 
 export type PoseDetectionResult =
@@ -73,6 +93,8 @@ export type PoseDetectionResult =
 
 export interface PoseEstimator {
   initialize(): Promise<void>;
+  /** Rejects if inference fails. Timestamps must strictly increase. */
   estimate(frame: ImageFrame): Promise<PoseDetectionResult>;
+  /** Releases resources, including ones a pending initialize is still loading. */
   dispose(): Promise<void>;
 }

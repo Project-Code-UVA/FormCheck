@@ -5,6 +5,9 @@ do not authorize work outside the current foundation scope.
 
 ## Add a browser-based pose estimator
 
+**Status:** Implemented in `src/features/pose-estimation/` with MediaPipe Pose
+Landmarker Lite.
+
 **Goal:** Implement the `PoseEstimator` contract with a browser ML provider and
 map provider output to the shared `src/contracts/pose.ts` types.
 
@@ -25,6 +28,10 @@ map provider output to the shared `src/contracts/pose.ts` types.
 
 ## Define squat analysis rules
 
+**Status:** Implemented: knee, hip, and thigh measurement, position and
+relative-depth descriptions, tests, and documented limitations. Thresholds are
+provisional and still need validation with people and cameras.
+
 **Goal:** Implement the first exercise-specific analysis module over normalized
 pose frames in `src/features/exercise-analysis/squat/`.
 
@@ -44,6 +51,9 @@ pose frames in `src/features/exercise-analysis/squat/`.
 
 ## Build user-controlled video capture
 
+**Status:** Implemented in `src/features/video-capture/`, with camera and pose
+resources released together and feedback cleared when the pose is lost.
+
 **Goal:** Add browser video capture under
 `src/features/video-capture/` and connect it through app orchestration.
 
@@ -56,6 +66,10 @@ pose frames in `src/features/exercise-analysis/squat/`.
 - The flow handles `no-pose-detected` without presenting stale feedback.
 
 ## Present actionable form feedback
+
+**Status:** Descriptive feedback is presented from
+`src/features/feedback/`. Actionable or corrective form feedback is not
+implemented and needs validated rules first.
 
 **Goal:** Render analysis results accessibly under
 `src/features/feedback/`, without embedding exercise rules in components.
@@ -92,7 +106,7 @@ agreed, without conflating frame findings and repetition summaries.
 
 - `package-lock.json` is generated and committed using npm, and CI installs via
   `npm ci`.
-- GitHub Actions runs typecheck, tests, and build on branch pushes and PRs to
-  `main`.
+- GitHub Actions runs lint, typecheck, tests, and build on branch pushes and
+  PRs to `main`.
 - Workflow permissions remain read-only and do not change repository protection
   or required-check settings.
