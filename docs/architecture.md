@@ -2,16 +2,19 @@
 
 ## Current state
 
-The repository is a React/TypeScript UI scaffold with no video or camera
-workflow, pose-estimation implementation, joint-angle calculations, squat
-rules, backend, authentication, or server-side persistence/inference. The
-interfaces in `src/contracts/` define integration seams only; they do not
-perform analysis. Processing is intended to remain in the browser.
+The repository is a React/TypeScript UI with a homepage (`/`) and a squat
+analysis page (`/analysis/squat`) that shows camera setup guidance and
+placeholders. There is no video or camera workflow, pose-estimation
+implementation, joint-angle calculations, squat rules, backend, authentication,
+or server-side persistence/inference. The interfaces in `src/contracts/` define
+integration seams only; they do not perform analysis. Processing is intended to
+remain in the browser.
 
 ## Intended boundaries
 
 ```text
-src/app/                         composition and application state
+src/app/                         routing, composition, and application state
+src/app/pages/                   one component per route
 src/contracts/                   shared provider-neutral types
 src/features/video-capture/      browser media input
 src/features/pose-estimation/    browser ML runtime adapter
@@ -38,6 +41,9 @@ src/features/feedback/            accessible result presentation
 - **Application orchestration (`src/app/`)** coordinates the selected exercise,
   capture, estimator lifecycle, results, and UI state without owning provider or
   exercise-specific algorithms.
+- **Routing** uses React Router. Routes are declared in `src/app/App.tsx` inside
+  the shared `AppLayout`; pages live in `src/app/pages/` and set their document
+  title with `usePageTitle`. Unknown paths redirect to `/`.
 
 ## Pose and geometry conventions
 
