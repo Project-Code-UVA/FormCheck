@@ -4,11 +4,10 @@
 
 The repository is a React/TypeScript UI with a homepage (`/`) and a squat
 analysis page (`/analysis/squat`) that shows camera setup guidance, a live
-camera preview, pose tracking status, a skeleton overlay, and a results
-placeholder. There are no joint-angle calculations, squat rules, backend,
-authentication, or server-side persistence/inference. `ExerciseAnalyzer` in
-`src/contracts/` has no implementation yet. Processing is intended to remain in
-the browser.
+camera preview, pose tracking status, a skeleton overlay, and estimated knee and
+hip angles. There are no squat rules, form feedback, backend, authentication, or
+server-side persistence/inference. `ExerciseAnalyzer` in `src/contracts/` has no
+implementation yet. Processing is intended to remain in the browser.
 
 ## Intended boundaries
 
@@ -100,6 +99,26 @@ src/features/feedback/            accessible result presentation
 - Mirroring is not applied. If the preview is ever mirrored, mirror the video
   and canvas together.
 - Colors carry no judgment about form.
+
+## Joint angles
+
+- `exercise-analysis/geometry/` holds exercise-independent math. Normalized
+  points are scaled by the source width and height first, then the included
+  angle is `atan2(|cross|, dot)`, from 0 to 180 degrees. Coincident or
+  non-finite points and invalid image sizes give no angle.
+- `exercise-analysis/squat/squatAngles.ts` picks the landmarks: knee is
+  hip–knee–ankle and hip is shoulder–hip–knee, both from one anatomical side.
+- A landmark must pass the same reliability rule as the skeleton overlay
+  (`pose-estimation/landmarkReliability.ts`). Each angle is unavailable on its
+  own if its landmarks fail.
+- Side choice, in order: the side that yields more angles; else the previous
+  side; else (first frame) the side whose weakest reported score is higher; else
+  the left. The previous side is forgotten when the pose is lost or analysis
+  stops.
+- Nothing is smoothed, and no value outlives its frame. Numbers are rounded only
+  for display and are not announced by screen readers.
+- `useSquatAngles` (in `src/app/`) carries the side between frames, and
+  `feedback/AngleReadout` displays the values.
 
 ## Pose and geometry conventions
 

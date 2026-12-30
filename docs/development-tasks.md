@@ -28,6 +28,9 @@ map provider output to the shared `src/contracts/pose.ts` types.
 
 ## Define squat analysis rules
 
+**Status:** Knee and hip angle measurement is implemented. Classification and
+feedback are not.
+
 **Goal:** Implement the first exercise-specific analysis module over normalized
 pose frames in `src/features/exercise-analysis/squat/`.
 

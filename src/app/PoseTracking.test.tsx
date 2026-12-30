@@ -17,6 +17,7 @@ import {
 import { installFakeCanvas } from "../test/fakeCanvas";
 import * as sdk from "../test/fakeMediaPipe";
 import { installVideoFrames } from "../test/fakeVideoFrames";
+import { bentPose, standingPose } from "../test/squatPoses";
 import { App } from "./App";
 
 vi.mock("@mediapipe/tasks-vision", () => import("../test/fakeMediaPipe"));
@@ -329,5 +330,123 @@ describe("skeleton overlay", () => {
     expect(canvas.lines).toHaveLength(0);
     await waitForStatus(/looking for a pose/i);
     expect(canvas.lines).toHaveLength(0);
+  });
+});
+
+describe("joint angle readout", () => {
+  // The provider's index for each part's left landmark; right is one higher.
+  const indexes = { shoulder: 11, hip: 23, knee: 25, ankle: 27 };
+
+  type Pose = typeof bentPose;
+
+  /** A provider result where only the given sides are visible. */
+  function providerPose(sides: { left?: Pose; right?: Pose }) {
+    const body = Array.from({ length: 33 }, () => ({
+      x: 0.5,
+      y: 0.5,
+      z: 0,
+      visibility: 0,
+    }));
+    for (const side of ["left", "right"] as const) {
+      const pose = sides[side];
+      if (!pose) continue;
+      for (const part of Object.keys(indexes) as (keyof Pose)[]) {
+        const [x, y] = pose[part];
+        body[indexes[part] + (side === "right" ? 1 : 0)] = {
+          x: x / 640,
+          y: y / 480,
+          z: 0,
+          visibility: 0.9,
+        };
+      }
+    }
+    return { landmarks: [body], worldLandmarks: [] };
+  }
+
+  const reading = (label: string) =>
+    screen.getByText(label).nextElementSibling!.textContent;
+
+  const readout = () => [
+    reading("Knee angle"),
+    reading("Hip angle"),
+    reading("Side analyzed"),
+  ];
+
+  const nothing = ["Unavailable", "Unavailable", "Unavailable"];
+
+  async function see(sides: { left?: Pose; right?: Pose }) {
+    sdk.detectForVideo.mockReturnValue(providerPose(sides));
+    await nextFrame();
+  }
+
+  it("shows the latest angles in whole degrees", async () => {
+    renderAndConsent();
+    expect(readout()).toEqual(nothing);
+    await startTracking();
+
+    await see({ left: bentPose });
+    expect(readout()).toEqual(["90°", "135°", "Your left"]);
+
+    fireEvent.click(skeletonToggle());
+    await see({ left: standingPose });
+    expect(readout()).toEqual(["180°", "180°", "Your left"]);
+  });
+
+  it("does not announce the changing numbers", () => {
+    renderSquatPage();
+
+    expect(
+      screen
+        .getByText("Knee angle")
+        .closest("[aria-live], [role=status], [role=alert]"),
+    ).toBeNull();
+  });
+
+  it("keeps one side across frames until it cannot be measured", async () => {
+    renderAndConsent();
+    await startTracking();
+
+    await see({ right: bentPose });
+    expect(reading("Side analyzed")).toBe("Your right");
+
+    await see({ left: standingPose, right: bentPose });
+    expect(readout()).toEqual(["90°", "135°", "Your right"]);
+
+    await see({ left: standingPose });
+    expect(readout()).toEqual(["180°", "180°", "Your left"]);
+  });
+
+  it("forgets the side when the pose is lost", async () => {
+    renderAndConsent();
+    await startTracking();
+    await see({ right: bentPose });
+
+    sdk.detectForVideo.mockReturnValue(sdk.emptyResult);
+    await nextFrame();
+    expect(readout()).toEqual(nothing);
+
+    await see({ left: standingPose, right: bentPose });
+    expect(reading("Side analyzed")).toBe("Your left");
+  });
+
+  it.each([
+    ["analysis stops", () => click("Stop analysis")],
+    [
+      "inference fails",
+      async () => {
+        sdk.detectForVideo.mockImplementation(() => {
+          throw new Error("graph error");
+        });
+        await nextFrame();
+      },
+    ],
+  ])("clears the angles when %s", async (_case, end) => {
+    renderAndConsent();
+    await startTracking();
+    await see({ left: bentPose });
+
+    await end();
+
+    expect(readout()).toEqual(nothing);
   });
 });

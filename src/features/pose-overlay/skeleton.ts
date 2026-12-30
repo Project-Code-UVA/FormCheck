@@ -1,12 +1,9 @@
 import type {
   ImageSize,
   PoseFrame,
-  PoseLandmark,
   PoseLandmarkName,
 } from "../../contracts/pose";
-
-/** Scores below this are too unreliable to draw. */
-const MIN_LANDMARK_SCORE = 0.5;
+import { isReliableLandmark } from "../pose-estimation/landmarkReliability";
 
 /** Body segments only: face and finger landmarks are deliberately left out. */
 const connections: readonly (readonly [PoseLandmarkName, PoseLandmarkName])[] =
@@ -64,28 +61,13 @@ export function containedRect(source: ImageSize, display: ImageSize): Rect {
   };
 }
 
-/**
- * A score the provider did not report does not count against a landmark.
- * Positions outside the source image are guesses, so they are not drawn.
- */
-function isReliable({ x, y, visibility, confidence }: PoseLandmark) {
-  return (
-    x >= 0 &&
-    x <= 1 &&
-    y >= 0 &&
-    y <= 1 &&
-    (visibility === undefined || visibility >= MIN_LANDMARK_SCORE) &&
-    (confidence === undefined || confidence >= MIN_LANDMARK_SCORE)
-  );
-}
-
 /** The drawable parts of a pose, in the display box's coordinates. */
 export function buildSkeleton(frame: PoseFrame, display: ImageSize): Skeleton {
   const content = containedRect(frame.imageSize, display);
   const points = new Map<PoseLandmarkName, Point>();
 
   for (const landmark of frame.landmarks) {
-    if (joints.has(landmark.name) && isReliable(landmark)) {
+    if (joints.has(landmark.name) && isReliableLandmark(landmark)) {
       points.set(landmark.name, {
         x: content.x + landmark.x * content.width,
         y: content.y + landmark.y * content.height,

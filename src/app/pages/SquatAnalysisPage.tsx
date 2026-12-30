@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { Link } from "react-router";
+import { AngleReadout } from "../../features/feedback/AngleReadout";
 import type { PoseTrackingState } from "../../features/pose-estimation/poseTracker";
 import { PoseOverlay } from "../../features/pose-overlay/PoseOverlay";
 import { usePoseTracking } from "../../features/pose-estimation/usePoseTracking";
@@ -10,6 +11,7 @@ import type {
 } from "../../features/video-capture/cameraController";
 import { useCamera } from "../../features/video-capture/useCamera";
 import { usePageTitle } from "../usePageTitle";
+import { useSquatAngles } from "../useSquatAngles";
 
 const failureMessages: Record<CameraFailureReason, string> = {
   unsupported:
@@ -116,6 +118,7 @@ export function SquatAnalysisPage() {
     tracking?.status === "running" && tracking.result?.status === "detected"
       ? tracking.result.frame
       : null;
+  const angles = useSquatAngles(poseFrame);
   const isRunning =
     state.status === "requesting" || state.status === "active";
   const canStart = agreed && !isRunning;
@@ -197,6 +200,22 @@ export function SquatAnalysisPage() {
         </section>
 
         <div className="analysis-sidebar">
+          {/* First, so it stays in view while squatting away from the screen. */}
+          <section className="panel" aria-labelledby="measurements-title">
+            <h2 id="measurements-title">Measurements</h2>
+            <AngleReadout
+              angles={[
+                { label: "Knee angle", measurement: angles?.knee ?? null },
+                { label: "Hip angle", measurement: angles?.hip ?? null },
+              ]}
+              side={angles?.side ?? null}
+            />
+            <p>
+              Estimated 2D angles as the camera sees them; 180° is a straight
+              joint. These are not clinical measurements.
+            </p>
+          </section>
+
           <section className="panel" aria-labelledby="setup-title">
             <h2 id="setup-title">Set up your camera</h2>
             <ul>
@@ -212,14 +231,6 @@ export function SquatAnalysisPage() {
                 you.
               </li>
             </ul>
-          </section>
-
-          <section className="panel" aria-labelledby="results-title">
-            <h2 id="results-title">Results</h2>
-            <p>
-              Measurements and feedback will appear here once analysis is
-              available.
-            </p>
           </section>
         </div>
       </div>

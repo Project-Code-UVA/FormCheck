@@ -6,17 +6,24 @@ intended to run in the browser.
 
 This repository currently contains the TypeScript/React application, a homepage,
 a squat analysis page with camera setup guidance, a live camera preview,
-in-browser pose tracking with a skeleton overlay, and provider-neutral pose and
-analysis contracts. It does **not** calculate joint angles or evaluate squat
-form.
+in-browser pose tracking with a skeleton overlay and estimated knee and hip
+angles, and provider-neutral pose and analysis contracts. It does **not** judge
+squat form.
 
 ## Pages
 
 - `/` — homepage and exercise selection
 - `/analysis/squat` — side-view squat analysis page (camera preview, pose
-  tracking, and skeleton overlay for now)
+  tracking, skeleton overlay, and joint angles for now)
 
 Unknown paths redirect to `/`.
+
+## Joint angles
+
+The knee and hip angles are estimates of what the camera sees, in 2D, with 180°
+meaning straight. They are only meaningful from a true side view and are not
+clinical measurements. See [Joint angles](docs/architecture.md#joint-angles) for
+how they are calculated.
 
 ## Camera and privacy
 
